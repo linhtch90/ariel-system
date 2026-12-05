@@ -35,6 +35,7 @@
 | **Zero Double-Charge** | **100% Idempotent** | Atomic **Redis Lua `SET NX PX` Idempotency Barrier** at the Ingestion edge with 24-hour receipt caching | [`RedisIdempotencyService.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/RedisIdempotencyService.java) |
 | **Zero Data Loss (`RPO=0`)** | **Zero Dual-Write Bugs** | **Transactional Outbox Pattern** (`Propagation.MANDATORY` in PostgreSQL 17) + `@Version` Optimistic Locking + Kafka `acks=all` Relay | [`TransactionalOutboxPublisher.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)<br>[`LedgerCommandService.java`](services/ariel-ledger-service/src/main/java/io/ariel/ledger/service/LedgerCommandService.java) |
 | **Massive Data Streaming** | **Millions of Events/sec** | **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)** micro-batching + parallel writes to **ScyllaDB**, **ClickHouse**, and **Iceberg** + **`ariel.dlq`** isolation | [`ValidatedTransactionStreamProcessor.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java) |
+| **High-Speed Batch Engine** | **`~18,750+` records/sec**<br>(8 VT Partitions) | **Spring Batch 6 + Java 25 Virtual Thread Partitions** + **$O(1)$ Keyset Seek Pagination** (`ExecutionContext` checkpoints) + EOD Settlement & `REQUIRES_NEW` **`ariel.batch.dlq`** quarantine | [`ArielBatchJobsConfig.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/ArielBatchJobsConfig.java)<br>[`KeysetStagingItemReader.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/KeysetStagingItemReader.java) |
 | **Fault Resilience & Scale** | **`99.99%+` Availability**<br>**`3 -> 100+` Pods** | **Resilience4j** (`SemaphoreBulkhead`, `CircuitBreaker`), **Redis Lua Token-Bucket Rate Limiter**, **Kubernetes HPA + KEDA** | [`IngestionOrchestrationUseCase.java`](services/ariel-ingestion-service/src/main/java/io/ariel/ingestion/usecase/IngestionOrchestrationUseCase.java)<br>[`RedisTokenBucketRateLimiter.java`](services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java) |
 
 ---
@@ -82,7 +83,7 @@ All architecture diagrams are maintained as version-controlled PlantUML code in 
 
 ## 3. Microservices & Shared Platform Libraries
 
-### 3.1 The 6 Cloud-Native Microservices (`services/*`)
+### 3.1 The 7 Cloud-Native Microservices (`services/*`)
 
 | Microservice | Port | Business Role | Key Technical Responsibilities |
 | :--- | :---: | :--- | :--- |
@@ -92,6 +93,7 @@ All architecture diagrams are maintained as version-controlled PlantUML code in 
 | **[`ariel-ledger-service`](services/ariel-ledger-service)** | `8083` | **ACID System of Record** | Updates `account_balances` (`@Version` optimistic locking), records immutable `ledger_entries` in **PostgreSQL 17** (Flyway-managed), and stages `OutboxEventEntity` records atomically in the same ACID transaction. |
 | **[`ariel-stream-processor`](services/ariel-stream-processor)** | `8084` | **Big Data Pipeline Worker** | Consumes from **Apache Kafka**, partitions batches via **Java 25 `Stream.gather(Gatherers.windowFixed(100))`**, fans out parallel bulk writes to **ScyllaDB**, **ClickHouse**, and **Redis**, and isolates poison pills into **`ariel.dlq`**. |
 | **[`ariel-query-service`](services/ariel-query-service)** | `8085` | **CQRS Read & Analytics API** | Serves sub-second merchant revenue summaries, risk KPIs, and telemetry projections from ClickHouse, ScyllaDB, and the Two-Tier Near-Cache—completely isolated from the write database. |
+| **[`ariel-batch-processor`](services/ariel-batch-processor)** | `8086` | **High-Speed Batch & Settlement Engine** | Runs **Spring Batch 6** partitioned jobs on **Java 25 Virtual Threads** (`bulkTransactionIngestionJob`, `dailySettlementReconciliationJob`, `outboxHousekeepingJob`) with **$O(1)$ Keyset Seek Pagination**, checkpointed restarts, and **`ariel.batch.dlq`** quarantine. |
 
 ### 3.2 The 4 Shared Platform Libraries (`libs/*`)
 
@@ -164,6 +166,7 @@ docker compose up -d
 ./gradlew :services:ariel-ledger-service:bootRun
 ./gradlew :services:ariel-ingestion-service:bootRun
 ./gradlew :services:ariel-query-service:bootRun
+./gradlew :services:ariel-batch-processor:bootRun
 ./gradlew :services:ariel-edge-gateway:bootRun
 
 # 4. Run the automated 10,000-request Virtual Thread Load, Limits & Chaos Engineering suite:
@@ -223,7 +226,8 @@ We maintain a complete documentation suite in [`docs/`](docs/) designed so **Jun
 | **[03 — Java 25 & Spring Boot 4.1.2 Codebase Tour](docs/developer-guide/03-java25-springboot4-codebase-tour.md)** | **Junior $\rightarrow$ Staff Engineers** | Side-by-side comparisons of legacy Java vs. **Java 25 (`Virtual Threads`, `ScopedValue`, `StructuredTaskScope`, `Gatherers`, `sealed interface`)** and **Spring Boot 4.1.2 (`@HttpExchange`, `TwoTierNearCache`, `TransactionalOutbox`)**. |
 | **[04 — Extending, Maintaining & Troubleshooting Playbook](docs/developer-guide/04-extending-and-maintaining-guide.md)** | **Mid-Level $\rightarrow$ Senior / SRE** | Step-by-step recipes for adding risk checks, endpoints, zero-downtime Flyway migrations, new microservices, and troubleshooting `429`/`409`/`503`/DLQ events in production. |
 | **[05 — System Design, Project Structure, Architecture & ADRs](docs/developer-guide/05-system-design-architecture-and-adrs.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Capacity math (`<15ms` latency budget breakdown), why the monorepo & packages are structured this way, CQRS/Outbox/Near-Cache architecture, and **8 Architecture Decision Records (ADRs)**. |
-| **[06 — Complete Testing Guide: Unit, Integration, Load & Chaos](docs/developer-guide/06-performance-load-and-chaos-testing.md)** | **All Levels & SREs** | The **5-Layer Testing Pyramid**, complete inventory of all test suites across 11 modules, how to run/filter/debug tests, templates for adding new unit & `MockMvc`/JPA integration tests, and running the **10,000-request Virtual Thread benchmark & 4 Chaos experiments**. |
+| **[06 — Complete Testing Guide: Unit, Integration, Load & Chaos](docs/developer-guide/06-performance-load-and-chaos-testing.md)** | **All Levels & SREs** | The **5-Layer Testing Pyramid**, complete inventory of all test suites across 12 modules, how to run/filter/debug tests, templates for adding new unit & `MockMvc`/JPA integration tests, and running the **10,000-request Virtual Thread & 50,000-record Batch benchmarks**. |
+| **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | How **`ariel-batch-processor`** combines **Spring Batch 6**, **Java 25 Virtual Thread Partitions**, **$O(1)$ Keyset Seek Pagination**, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD tenant settlement reconciliation. |
 | **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Detailed service boundary analysis, hybrid streaming/micro-batch/lakehouse architecture, and polyglot persistence matrix. |
 | **[Implementation Plan](docs/implementation_plan.md)** | **All Engineers** | The 4-phase technical specification and module dependency graph. |
 
@@ -255,7 +259,8 @@ ariel-system/
 │   ├── ariel-risk-engine/                                 # Port 8082: Sub-5ms Parallel StructuredTaskScope Risk Engine
 │   ├── ariel-ledger-service/                              # Port 8083: ACID Balance, Ledger & Transactional Outbox
 │   ├── ariel-stream-processor/                            # Port 8084: Kafka Consumer, Gatherers & Polyglot Sinks
-│   └── ariel-query-service/                               # Port 8085: CQRS Read-Model Analytics & Dashboard API
+│   ├── ariel-query-service/                               # Port 8085: CQRS Read-Model Analytics & Dashboard API
+│   └── ariel-batch-processor/                             # Port 8086: Spring Batch 6 + Virtual Thread Partition Engine
 ├── deploy/k8s/                                            # Multi-AZ Kubernetes Deployments, HPA & KEDA Scalers
 ├── docker-compose.yml                                     # Local Polyglot Infrastructure (Postgres, Redis, Kafka, etc.)
 ├── tests/                                                 # Load, Stress, System Limits & Chaos Engineering Suites
@@ -271,7 +276,8 @@ ariel-system/
     │   ├── 03-java25-springboot4-codebase-tour.md
     │   ├── 04-extending-and-maintaining-guide.md
     │   ├── 05-system-design-architecture-and-adrs.md
-    │   └── 06-performance-load-and-chaos-testing.md
+    │   ├── 06-performance-load-and-chaos-testing.md
+    │   └── 07-high-performance-batch-processing.md
     └── architecture/                                      # Architecture Deep-Dive + PlantUML (.puml/.svg/.png)
         ├── architecture-deep-dive.md
         ├── system-architecture.puml

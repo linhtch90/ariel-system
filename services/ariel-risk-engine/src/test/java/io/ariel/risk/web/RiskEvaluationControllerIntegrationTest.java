@@ -13,7 +13,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "management.otlp.metrics.export.enabled=false")
+@SpringBootTest(properties = {
+        "management.otlp.metrics.export.enabled=false",
+        "ariel.risk.deadline-ms=500"
+})
 @AutoConfigureMockMvc
 class RiskEvaluationControllerIntegrationTest {
 

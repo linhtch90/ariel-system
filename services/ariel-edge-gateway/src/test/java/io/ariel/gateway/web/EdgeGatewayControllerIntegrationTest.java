@@ -2,7 +2,9 @@ package io.ariel.gateway.web;
 
 import io.ariel.common.context.RequestContextHolder;
 import io.ariel.common.domain.AnalyticsSummaryDto;
+import io.ariel.common.domain.BatchJobExecutionDto;
 import io.ariel.common.domain.TransactionReceipt;
+import io.ariel.gateway.client.DownstreamClientsConfig.BatchGatewayClient;
 import io.ariel.gateway.client.DownstreamClientsConfig.IngestionGatewayClient;
 import io.ariel.gateway.client.DownstreamClientsConfig.QueryGatewayClient;
 import java.math.BigDecimal;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,6 +41,12 @@ class EdgeGatewayControllerIntegrationTest {
 
     @MockitoBean
     private QueryGatewayClient queryGatewayClient;
+
+    @MockitoBean
+    private BatchGatewayClient batchGatewayClient;
+
+    @MockitoBean
+    private StringRedisTemplate redisTemplate;
 
     @Test
     void routesValidTransactionReturning202ForNewAnd200ForIdempotentReplay() throws Exception {
@@ -123,5 +132,23 @@ class EdgeGatewayControllerIntegrationTest {
                         .header(RequestContextHolder.HEADER_TENANT_ID, "tenant-burst"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.title").value("TENANT_RATE_LIMIT_EXCEEDED"));
+    }
+
+    @Test
+    void routesBatchJobLaunchThroughGatewayWithRateLimitHeaders() throws Exception {
+        when(batchGatewayClient.launchBatchJob(any()))
+                .thenReturn(new BatchJobExecutionDto(
+                        42L, "dailySettlementReconciliationJob", "corr-b1", "tenant-batch",
+                        "COMPLETED", "COMPLETED", 1000L, 1000L, 0L, 8, 120L, Instant.now(), Instant.now()
+                ));
+
+        mockMvc.perform(post("/api/v1/batch/jobs/launch")
+                        .header(RequestContextHolder.HEADER_TENANT_ID, "tenant-batch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jobName\":\"dailySettlementReconciliationJob\",\"partitionCount\":8,\"chunkSize\":500}"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-RateLimit-Remaining"))
+                .andExpect(jsonPath("$.executionId").value(42))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
     }
 }

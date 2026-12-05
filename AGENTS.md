@@ -72,5 +72,6 @@ Before executing architectural, implementation, or testing tasks, consult the sp
   - [04-extending-and-maintaining-guide.md](docs/developer-guide/04-extending-and-maintaining-guide.md)
   - [05-system-design-architecture-and-adrs.md](docs/developer-guide/05-system-design-architecture-and-adrs.md)
   - [06-performance-load-and-chaos-testing.md](docs/developer-guide/06-performance-load-and-chaos-testing.md)
+  - [07-high-performance-batch-processing.md](docs/developer-guide/07-high-performance-batch-processing.md)
   - [architecture-deep-dive.md](docs/architecture/architecture-deep-dive.md)
   - [implementation_plan.md](docs/implementation_plan.md)

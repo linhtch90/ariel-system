@@ -1,6 +1,8 @@
 package io.ariel.gateway.client;
 
 import io.ariel.common.domain.AnalyticsSummaryDto;
+import io.ariel.common.domain.BatchJobExecutionDto;
+import io.ariel.common.domain.BatchJobLaunchRequest;
 import io.ariel.common.domain.TransactionCommand;
 import io.ariel.common.domain.TransactionReceipt;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +32,15 @@ public class DownstreamClientsConfig {
         AnalyticsSummaryDto getTenantSummary(@PathVariable("tenantId") String tenantId);
     }
 
+    @HttpExchange
+    public interface BatchGatewayClient {
+        @PostExchange("/api/v1/batch/jobs/launch")
+        BatchJobExecutionDto launchBatchJob(@RequestBody BatchJobLaunchRequest request);
+
+        @GetExchange("/api/v1/batch/executions/{executionId}")
+        BatchJobExecutionDto getBatchExecution(@PathVariable("executionId") long executionId);
+    }
+
     @Bean
     public IngestionGatewayClient ingestionGatewayClient(
             RestClient.Builder restClientBuilder,
@@ -50,5 +61,16 @@ public class DownstreamClientsConfig {
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client))
                 .build()
                 .createClient(QueryGatewayClient.class);
+    }
+
+    @Bean
+    public BatchGatewayClient batchGatewayClient(
+            RestClient.Builder restClientBuilder,
+            @Value("${ariel.services.batch-url:http://localhost:8086}") String batchUrl
+    ) {
+        RestClient client = restClientBuilder.baseUrl(batchUrl).build();
+        return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client))
+                .build()
+                .createClient(BatchGatewayClient.class);
     }
 }

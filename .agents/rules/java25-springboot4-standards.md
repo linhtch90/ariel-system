@@ -70,10 +70,15 @@ tasks.withType(Test).configureEach {
   - Spring Boot 4.1.2 uses **Jackson 3** (`tools.jackson.databind.json.JsonMapper`) for serialization/deserialization, while annotations (`@JsonTypeInfo`, `@JsonSubTypes`) remain in `com.fasterxml.jackson.annotation.*`.
 - **Spring Framework 7 `HttpHeaders` API Change**:
   - `org.springframework.http.HttpHeaders` no longer extends `MultiValueMap` (`addIfAbsent` is removed). Use `request.getHeaders().set(headerName, value)` inside `org.springframework.http.client.ClientHttpRequestInitializer`.
-- **Spring Boot 4.1.2 Package Relocations**:
+- **Spring Boot 4.1.2 Package Relocations & Spring Batch 6.0.6**:
   - `@EntityScan`: `org.springframework.boot.persistence.autoconfigure.EntityScan`
   - `@AutoConfigureMockMvc`: `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc`
   - Bean mocking in tests: `@MockitoBean` (`org.springframework.test.context.bean.override.mockito.MockitoBean`)
+  - Spring Batch 6.0.6 (`spring-boot-starter-batch-jdbc`):
+    - Item/infrastructure types (`ItemReader`, `ItemProcessor`, `ItemWriter`, `Chunk`, `ExecutionContext`, `RepeatStatus`) reside under `org.springframework.batch.infrastructure.*`.
+    - `JobParametersBuilder` is in `org.springframework.batch.core.job.parameters.JobParametersBuilder`; `Partitioner` is in `org.springframework.batch.core.partition.Partitioner`.
+    - Always call `.faultTolerant()` explicitly on `ChunkOrientedStepBuilder` when configuring `.skip(...)` / `.retry(...)`, and set `spring.batch.job.enabled=false` when multiple `Job` beans exist in the application context.
+    - Namespace service-specific Flyway migrations (e.g., `classpath:db/batch-migration` with `flyway_batch_schema_history`) so multi-service test classpaths and shared read-replica databases never collide on `V1__*.sql`.
 - **Test Isolation Best Practices**:
   - Always include `"management.otlp.metrics.export.enabled=false"` in `@SpringBootTest(properties = ...)` so tests do not attempt to push metrics to `localhost:4318` on context shutdown.
   - When testing `OutboxRelayWorker` or services with `@Scheduled` tasks, configure `initialDelayString = "${ariel.outbox.initial-delay-ms:2000}"` and mock `KafkaTemplate` / `StringRedisTemplate` via `@MockitoBean` in slice/integration tests so tests never block on offline local ports.

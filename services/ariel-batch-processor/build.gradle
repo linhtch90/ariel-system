@@ -1,0 +1,22 @@
+plugins {
+    id 'ariel.spring-boot-service'
+}
+
+dependencies {
+    implementation project(':libs:ariel-common-domain')
+    implementation project(':libs:ariel-observability-starter')
+    implementation project(':libs:ariel-cache-starter')
+    implementation libs.spring.boot.starter.batch.jdbc
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.boot.starter.flyway
+    implementation libs.spring.boot.starter.kafka
+    implementation libs.spring.boot.starter.restclient
+    implementation libs.resilience4j.ratelimiter
+    implementation libs.resilience4j.retry
+    runtimeOnly libs.postgresql
+    runtimeOnly libs.flyway.database.postgresql
+    runtimeOnly libs.h2
+
+    testImplementation libs.spring.boot.starter.batch.jdbc.test
+    testImplementation libs.h2
+}

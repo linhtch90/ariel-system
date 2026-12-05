@@ -2,8 +2,11 @@ package io.ariel.gateway.web;
 
 import io.ariel.common.context.RequestContextHolder;
 import io.ariel.common.domain.AnalyticsSummaryDto;
+import io.ariel.common.domain.BatchJobExecutionDto;
+import io.ariel.common.domain.BatchJobLaunchRequest;
 import io.ariel.common.domain.TransactionCommand;
 import io.ariel.common.domain.TransactionReceipt;
+import io.ariel.gateway.client.DownstreamClientsConfig.BatchGatewayClient;
 import io.ariel.gateway.client.DownstreamClientsConfig.IngestionGatewayClient;
 import io.ariel.gateway.client.DownstreamClientsConfig.QueryGatewayClient;
 import io.ariel.gateway.ratelimit.RedisTokenBucketRateLimiter;
@@ -26,20 +29,25 @@ public class EdgeGatewayController {
     private final RedisTokenBucketRateLimiter rateLimiter;
     private final IngestionGatewayClient ingestionClient;
     private final QueryGatewayClient queryClient;
+    private final BatchGatewayClient batchClient;
     private final CircuitBreaker ingestionCircuitBreaker;
     private final CircuitBreaker queryCircuitBreaker;
+    private final CircuitBreaker batchCircuitBreaker;
 
     public EdgeGatewayController(
             RedisTokenBucketRateLimiter rateLimiter,
             IngestionGatewayClient ingestionClient,
-            QueryGatewayClient queryClient
+            QueryGatewayClient queryClient,
+            BatchGatewayClient batchClient
     ) {
         this.rateLimiter = rateLimiter;
         this.ingestionClient = ingestionClient;
         this.queryClient = queryClient;
+        this.batchClient = batchClient;
         CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
         this.ingestionCircuitBreaker = registry.circuitBreaker("ingestion-service");
         this.queryCircuitBreaker = registry.circuitBreaker("query-service");
+        this.batchCircuitBreaker = registry.circuitBreaker("batch-processor");
     }
 
     @PostMapping("/transactions")
@@ -66,5 +74,30 @@ public class EdgeGatewayController {
         return ResponseEntity.ok()
                 .header("X-RateLimit-Remaining", String.valueOf(remaining))
                 .body(summary);
+    }
+
+    @PostMapping("/batch/jobs/launch")
+    public ResponseEntity<BatchJobExecutionDto> routeBatchLaunch(@Valid @RequestBody BatchJobLaunchRequest request) {
+        String tenantId = RequestContextHolder.current().tenantId();
+        long remaining = rateLimiter.checkAndConsumeToken(tenantId);
+        BatchJobExecutionDto execution = batchCircuitBreaker.executeSupplier(
+                () -> batchClient.launchBatchJob(request)
+        );
+        HttpStatus status = "COMPLETED".equals(execution.status()) ? HttpStatus.OK : HttpStatus.ACCEPTED;
+        return ResponseEntity.status(status)
+                .header("X-RateLimit-Remaining", String.valueOf(remaining))
+                .body(execution);
+    }
+
+    @GetMapping("/batch/executions/{executionId}")
+    public ResponseEntity<BatchJobExecutionDto> routeBatchExecution(@PathVariable long executionId) {
+        String tenantId = RequestContextHolder.current().tenantId();
+        long remaining = rateLimiter.checkAndConsumeToken(tenantId);
+        BatchJobExecutionDto execution = batchCircuitBreaker.executeSupplier(
+                () -> batchClient.getBatchExecution(executionId)
+        );
+        return ResponseEntity.ok()
+                .header("X-RateLimit-Remaining", String.valueOf(remaining))
+                .body(execution);
     }
 }

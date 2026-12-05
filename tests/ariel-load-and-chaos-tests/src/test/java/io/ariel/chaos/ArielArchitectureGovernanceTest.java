@@ -1,10 +1,17 @@
 package io.ariel.chaos;
 
+import io.ariel.batch.job.BatchDeadLetterSkipListener;
+import io.ariel.batch.service.BatchJobOrchestrationService;
+import io.ariel.batch.web.BatchJobController;
 import io.ariel.common.context.RequestContext;
 import io.ariel.common.domain.AnalyticsSummaryDto;
+import io.ariel.common.domain.BatchJobExecutionDto;
+import io.ariel.common.domain.BatchJobLaunchRequest;
+import io.ariel.common.domain.BulkTransactionItem;
 import io.ariel.common.domain.LedgerEntryDto;
 import io.ariel.common.domain.RiskDecision;
 import io.ariel.common.domain.RiskEvaluationRequest;
+import io.ariel.common.domain.TenantSettlementSummaryDto;
 import io.ariel.common.domain.TransactionCommand;
 import io.ariel.common.domain.TransactionReceipt;
 import io.ariel.common.domain.ValidatedTransactionEvent;
@@ -45,7 +52,10 @@ class ArielArchitectureGovernanceTest {
             ValidatedTransactionStreamProcessor.class,
             PolyglotAnalyticsSink.class,
             AnalyticsQueryController.class,
-            AnalyticsQueryService.class
+            AnalyticsQueryService.class,
+            BatchJobController.class,
+            BatchJobOrchestrationService.class,
+            BatchDeadLetterSkipListener.class
     );
 
     private static final List<Class<?>> DOMAIN_CONTRACTS = List.of(
@@ -59,7 +69,11 @@ class ArielArchitectureGovernanceTest {
             TransactionReceipt.class,
             LedgerEntryDto.class,
             ValidatedTransactionEvent.class,
-            AnalyticsSummaryDto.class
+            AnalyticsSummaryDto.class,
+            BatchJobLaunchRequest.class,
+            BulkTransactionItem.class,
+            TenantSettlementSummaryDto.class,
+            BatchJobExecutionDto.class
     );
 
     private static final List<Class<?>> WEB_CONTROLLERS = List.of(
@@ -67,7 +81,8 @@ class ArielArchitectureGovernanceTest {
             IngestionController.class,
             RiskEvaluationController.class,
             LedgerController.class,
-            AnalyticsQueryController.class
+            AnalyticsQueryController.class,
+            BatchJobController.class
     );
 
     @Test

@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ariel-batch-processor
+  namespace: ariel-prod
+  labels:
+    app.kubernetes.io/name: ariel-batch-processor
+    app.kubernetes.io/part-of: ariel-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ariel-batch-processor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ariel-batch-processor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8086"
+    spec:
+      terminationGracePeriodSeconds: 90
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ariel-batch-processor
+      containers:
+        - name: ariel-batch-processor
+          image: ghcr.io/linhtch90/ariel-batch-processor:1.0.0
+          ports:
+            - containerPort: 8086
+              name: http
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "--enable-preview -XX:+UseZGC -XX:MaxRAMPercentage=75.0"
+            - name: POSTGRES_READ_REPLICA_URL
+              value: "jdbc:postgresql://ariel-postgres-read-replica.ariel-prod.svc.cluster.local:5432/ariel_ledger?reWriteBatchedInserts=true"
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "1Gi"
+            limits:
+              cpu: "4000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8086
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8086
+            periodSeconds: 10
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ariel-eod-settlement-reconciliation
+  namespace: ariel-prod
+spec:
+  schedule: "15 0 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: trigger-eod-settlement
+              image: curlimages/curl:8.10.1
+              args:
+                - "-sSf"
+                - "-X"
+                - "POST"
+                - "http://ariel-batch-processor.ariel-prod.svc.cluster.local:8086/api/v1/batch/jobs/launch"
+                - "-H"
+                - "Content-Type: application/json"
+                - "-d"
+                - '{"jobName":"dailySettlementReconciliationJob","partitionCount":8,"chunkSize":1000}'
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ariel-batch-processor-scaler
+  namespace: ariel-prod
+spec:
+  scaleTargetRef:
+    name: ariel-batch-processor
+  pollingInterval: 15
+  cooldownPeriod: 300
+  minReplicaCount: 2
+  maxReplicaCount: 32
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: ariel-kafka.ariel-prod.svc.cluster.local:9092
+        consumerGroup: ariel-batch-worker-group
+        topic: ariel.batch.partitions
+        lagThreshold: "4"
+        offsetResetPolicy: latest

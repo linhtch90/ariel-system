@@ -1,0 +1,53 @@
+server:
+  port: 8086
+  shutdown: graceful
+
+spring:
+  application:
+    name: ariel-batch-processor
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 60s
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+  datasource:
+    url: ${POSTGRES_READ_REPLICA_URL:jdbc:h2:mem:ariel_batch;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    username: ${POSTGRES_USER:ariel}
+    password: ${POSTGRES_PASSWORD:ariel}
+    hikari:
+      maximum-pool-size: 16
+      pool-name: ariel-batch-hikari-pool
+  flyway:
+    enabled: true
+    locations: classpath:db/batch-migration
+    table: flyway_batch_schema_history
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+ariel:
+  batch:
+    default-partition-count: 8
+    default-chunk-size: 1000
+    skip-limit: 100
+    housekeeping:
+      retention-days: 7
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
