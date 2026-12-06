@@ -4,18 +4,20 @@ import io.ariel.common.context.RequestContextHolder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Asynchronous Outbox Relay worker that polls unpublished outbox records in micro-batches
- * and publishes them to Apache Kafka with correlation and tenant headers preserved.
+ * Asynchronous Outbox Relay worker that polls unpublished outbox records in {@code FOR UPDATE SKIP LOCKED}
+ * micro-batches, awaits Kafka broker ISR acknowledgment ({@code acks=all}), and marks rows published.
  */
 public class OutboxRelayWorker {
 
@@ -23,13 +25,23 @@ public class OutboxRelayWorker {
 
     private final OutboxEventRepository outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
+    private final long brokerAckTimeoutMs;
 
     public OutboxRelayWorker(
             OutboxEventRepository outboxRepository,
             ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider
     ) {
+        this(outboxRepository, kafkaTemplateProvider, 5_000L);
+    }
+
+    public OutboxRelayWorker(
+            OutboxEventRepository outboxRepository,
+            ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider,
+            @Value("${ariel.outbox.broker-ack-timeout-ms:5000}") long brokerAckTimeoutMs
+    ) {
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplateProvider.getIfAvailable();
+        this.brokerAckTimeoutMs = brokerAckTimeoutMs;
     }
 
     @Scheduled(
@@ -38,7 +50,7 @@ public class OutboxRelayWorker {
     )
     @Transactional
     public int relayPendingBatch() {
-        List<OutboxEventEntity> batch = outboxRepository.findUnpublishedBatch(PageRequest.of(0, 100));
+        List<OutboxEventEntity> batch = outboxRepository.lockNextUnpublishedBatch(PageRequest.of(0, 100));
         if (batch.isEmpty()) {
             return 0;
         }
@@ -61,10 +73,17 @@ public class OutboxRelayWorker {
                             RequestContextHolder.HEADER_TENANT_ID,
                             event.getTenantId().getBytes(StandardCharsets.UTF_8)
                     );
-                    kafkaTemplate.send(record);
+                    var sendFuture = kafkaTemplate.send(record);
+                    if (sendFuture != null) {
+                        sendFuture.get(brokerAckTimeoutMs, TimeUnit.MILLISECONDS);
+                    }
                 }
                 event.markPublished(now);
                 relayed++;
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                log.warn("Interrupted awaiting Kafka ack for outbox eventId={}", event.getEventId());
+                break;
             } catch (Exception e) {
                 log.warn("Transient failure relaying outbox eventId={} to topic={}: {}",
                         event.getEventId(), event.getTopic(), e.getMessage());

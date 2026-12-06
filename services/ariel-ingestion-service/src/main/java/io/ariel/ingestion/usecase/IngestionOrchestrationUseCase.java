@@ -13,12 +13,14 @@ import io.ariel.ingestion.client.FastPathClientsConfig.LedgerServiceClient;
 import io.ariel.ingestion.client.FastPathClientsConfig.RiskEngineClient;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadConfig;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,21 +42,40 @@ public class IngestionOrchestrationUseCase {
     private final CircuitBreaker riskCircuitBreaker;
     private final Bulkhead riskBulkhead;
 
+    @Autowired
+    public IngestionOrchestrationUseCase(
+            RedisIdempotencyService idempotencyService,
+            RiskEngineClient riskEngineClient,
+            LedgerServiceClient ledgerServiceClient,
+            JsonMapper jsonMapper,
+            CircuitBreakerRegistry circuitBreakerRegistry,
+            BulkheadRegistry bulkheadRegistry
+    ) {
+        this.idempotencyService = idempotencyService;
+        this.riskEngineClient = riskEngineClient;
+        this.ledgerServiceClient = ledgerServiceClient;
+        this.jsonMapper = jsonMapper;
+        this.riskCircuitBreaker = circuitBreakerRegistry.circuitBreaker("risk-engine");
+        this.riskBulkhead = bulkheadRegistry.bulkhead("risk-engine-bulkhead");
+    }
+
     public IngestionOrchestrationUseCase(
             RedisIdempotencyService idempotencyService,
             RiskEngineClient riskEngineClient,
             LedgerServiceClient ledgerServiceClient,
             JsonMapper jsonMapper
     ) {
-        this.idempotencyService = idempotencyService;
-        this.riskEngineClient = riskEngineClient;
-        this.ledgerServiceClient = ledgerServiceClient;
-        this.jsonMapper = jsonMapper;
-        this.riskCircuitBreaker = CircuitBreakerRegistry.ofDefaults().circuitBreaker("risk-engine");
-        this.riskBulkhead = Bulkhead.of("risk-engine-bulkhead", BulkheadConfig.custom()
-                .maxConcurrentCalls(500)
-                .maxWaitDuration(Duration.ofMillis(10))
-                .build());
+        this(
+                idempotencyService,
+                riskEngineClient,
+                ledgerServiceClient,
+                jsonMapper,
+                CircuitBreakerRegistry.ofDefaults(),
+                BulkheadRegistry.of(BulkheadConfig.custom()
+                        .maxConcurrentCalls(500)
+                        .maxWaitDuration(Duration.ofMillis(10))
+                        .build())
+        );
     }
 
     public TransactionReceipt processTransaction(TransactionCommand command) {

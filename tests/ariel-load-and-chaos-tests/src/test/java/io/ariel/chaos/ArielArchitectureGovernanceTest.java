@@ -3,6 +3,7 @@ package io.ariel.chaos;
 import io.ariel.batch.job.BatchDeadLetterSkipListener;
 import io.ariel.batch.service.BatchJobOrchestrationService;
 import io.ariel.batch.web.BatchJobController;
+import io.ariel.cache.NearCacheInvalidationSubscriber;
 import io.ariel.common.context.RequestContext;
 import io.ariel.common.domain.AnalyticsSummaryDto;
 import io.ariel.common.domain.BatchJobExecutionDto;
@@ -20,12 +21,17 @@ import io.ariel.ingestion.usecase.IngestionOrchestrationUseCase;
 import io.ariel.ingestion.web.IngestionController;
 import io.ariel.ledger.service.LedgerCommandService;
 import io.ariel.ledger.web.LedgerController;
+import io.ariel.observability.ArielResilienceProperties;
+import io.ariel.query.adapter.ClickHouseOlapQueryClient;
+import io.ariel.query.adapter.ScyllaTelemetryQueryClient;
 import io.ariel.query.service.AnalyticsQueryService;
 import io.ariel.query.web.AnalyticsQueryController;
 import io.ariel.risk.service.ParallelRiskEvaluationService;
 import io.ariel.risk.web.RiskEvaluationController;
 import io.ariel.stream.processor.ValidatedTransactionStreamProcessor;
+import io.ariel.stream.sink.ClickHouseHttpSinkClient;
 import io.ariel.stream.sink.PolyglotAnalyticsSink;
+import io.ariel.stream.sink.ScyllaCqlTelemetrySinkClient;
 import java.lang.reflect.Field;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -51,11 +57,16 @@ class ArielArchitectureGovernanceTest {
             LedgerCommandService.class,
             ValidatedTransactionStreamProcessor.class,
             PolyglotAnalyticsSink.class,
+            ClickHouseHttpSinkClient.class,
+            ScyllaCqlTelemetrySinkClient.class,
             AnalyticsQueryController.class,
             AnalyticsQueryService.class,
+            ClickHouseOlapQueryClient.class,
+            ScyllaTelemetryQueryClient.class,
             BatchJobController.class,
             BatchJobOrchestrationService.class,
-            BatchDeadLetterSkipListener.class
+            BatchDeadLetterSkipListener.class,
+            NearCacheInvalidationSubscriber.class
     );
 
     private static final List<Class<?>> DOMAIN_CONTRACTS = List.of(
@@ -73,7 +84,8 @@ class ArielArchitectureGovernanceTest {
             BatchJobLaunchRequest.class,
             BulkTransactionItem.class,
             TenantSettlementSummaryDto.class,
-            BatchJobExecutionDto.class
+            BatchJobExecutionDto.class,
+            ArielResilienceProperties.class
     );
 
     private static final List<Class<?>> WEB_CONTROLLERS = List.of(

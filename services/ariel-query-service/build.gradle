@@ -6,4 +6,6 @@ dependencies {
     implementation project(':libs:ariel-common-domain')
     implementation project(':libs:ariel-observability-starter')
     implementation project(':libs:ariel-cache-starter')
+    implementation libs.spring.boot.starter.restclient
+    implementation 'org.springframework.data:spring-data-cassandra'
 }

@@ -40,10 +40,12 @@ class TransactionalOutboxStarterTest {
         assertThat(staged.getTenantId()).isEqualTo("tenant-bank");
         assertThat(staged.isPublished()).isFalse();
 
-        // Now test OutboxRelayWorker publishing to KafkaTemplate with headers
-        when(repository.findUnpublishedBatch(any(Pageable.class))).thenReturn(List.of(staged));
+        // Now test OutboxRelayWorker publishing to KafkaTemplate with headers via SKIP LOCKED batch
+        when(repository.lockNextUnpublishedBatch(any(Pageable.class))).thenReturn(List.of(staged));
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, String> kafkaTemplate = Mockito.mock(KafkaTemplate.class);
+        when(kafkaTemplate.send(any(ProducerRecord.class)))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         @SuppressWarnings("unchecked")
         org.springframework.beans.factory.ObjectProvider<KafkaTemplate<String, String>> provider =
                 Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
@@ -70,26 +72,35 @@ class TransactionalOutboxStarterTest {
     }
 
     @Test
-    void outboxRelayWorkerRetainsUnpublishedStateWhenKafkaBrokerThrowsException() {
+    void outboxRelayWorkerRetainsUnpublishedStateWhenKafkaBrokerThrowsOrFailsAckFuture() {
         OutboxEventRepository repository = Mockito.mock(OutboxEventRepository.class);
-        var event = new OutboxEventEntity(
+        var syncFailureEvent = new OutboxEventEntity(
                 "ev-1", "Ledger", "tx-1", "ariel.transactions.validated", "{}", "corr-1", "t-1", Instant.now()
         );
-        when(repository.findUnpublishedBatch(any(Pageable.class))).thenReturn(List.of(event));
+        var asyncNackEvent = new OutboxEventEntity(
+                "ev-2", "Ledger", "tx-2", "ariel.transactions.validated", "{}", "corr-2", "t-1", Instant.now()
+        );
+        when(repository.lockNextUnpublishedBatch(any(Pageable.class)))
+                .thenReturn(List.of(syncFailureEvent, asyncNackEvent));
 
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, String> failingKafka = Mockito.mock(KafkaTemplate.class);
-        when(failingKafka.send(any(ProducerRecord.class))).thenThrow(new RuntimeException("Kafka Broker Unreachable"));
+        when(failingKafka.send(any(ProducerRecord.class)))
+                .thenThrow(new RuntimeException("Kafka Broker Unreachable"))
+                .thenReturn(java.util.concurrent.CompletableFuture.failedFuture(
+                        new RuntimeException("ISR NotEnoughReplicasException")));
 
         @SuppressWarnings("unchecked")
         org.springframework.beans.factory.ObjectProvider<KafkaTemplate<String, String>> provider =
                 Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(failingKafka);
-        var relayWorker = new OutboxRelayWorker(repository, provider);
+        var relayWorker = new OutboxRelayWorker(repository, provider, 500L);
 
         int relayed = relayWorker.relayPendingBatch();
         assertThat(relayed).isZero();
-        assertThat(event.isPublished()).isFalse();
-        assertThat(event.getPublishedAt()).isNull();
+        assertThat(syncFailureEvent.isPublished()).isFalse();
+        assertThat(syncFailureEvent.getPublishedAt()).isNull();
+        assertThat(asyncNackEvent.isPublished()).isFalse();
+        assertThat(asyncNackEvent.getPublishedAt()).isNull();
     }
 }

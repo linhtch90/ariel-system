@@ -7,6 +7,10 @@ dependencies {
     implementation project(':libs:ariel-observability-starter')
     implementation project(':libs:ariel-cache-starter')
     implementation libs.spring.boot.starter.kafka
+    implementation libs.spring.boot.starter.restclient
+    implementation 'org.springframework.data:spring-data-cassandra'
     implementation libs.resilience4j.retry
     implementation libs.resilience4j.circuitbreaker
+
+    testImplementation libs.spring.boot.starter.restclient
 }

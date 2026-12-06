@@ -30,13 +30,13 @@
 
 | Cloud-Native Pillar | Target SLO / Metric | Architectural Pattern | Codebase Implementation |
 | :--- | :--- | :--- | :--- |
-| **Ultra-Low Latency** | **`< 15ms` P99** (Fast Path)<br>**`< 2ms` P99** (Replay) | **Two-Tier Near-Cache** (`L1 Caffeine <100µs` + `L2 Redis 8 <1ms`) + Single-Flight Stampede Coalescing + Pub/Sub Invalidation | [`TwoTierNearCache.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java) |
+| **Ultra-Low Latency** | **`< 15ms` P99** (Fast Path)<br>**`< 2ms` P99** (Replay) | **Two-Tier Near-Cache** (`L1 Caffeine <100µs` + `L2 Redis 8 <1ms`) + Single-Flight Stampede Coalescing + Redis Pub/Sub Cluster Invalidation | [`TwoTierNearCache.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java)<br>[`NearCacheInvalidationSubscriber.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/NearCacheInvalidationSubscriber.java) |
 | **Parallel Concurrency** | **`< 5ms` Risk Decision** | **Java 25 Virtual Threads**, **`StructuredTaskScope`** (parallel fan-out with deadline cancellation), and **`ScopedValue`** context propagation | [`ParallelRiskEvaluationService.java`](services/ariel-risk-engine/src/main/java/io/ariel/risk/service/ParallelRiskEvaluationService.java)<br>[`RequestContextHolder.java`](libs/ariel-common-domain/src/main/java/io/ariel/common/context/RequestContextHolder.java) |
 | **Zero Double-Charge** | **100% Idempotent** | Atomic **Redis Lua `SET NX PX` Idempotency Barrier** at the Ingestion edge with 24-hour receipt caching | [`RedisIdempotencyService.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/RedisIdempotencyService.java) |
-| **Zero Data Loss (`RPO=0`)** | **Zero Dual-Write Bugs** | **Transactional Outbox Pattern** (`Propagation.MANDATORY` in PostgreSQL 17) + `@Version` Optimistic Locking + Kafka `acks=all` Relay | [`TransactionalOutboxPublisher.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)<br>[`LedgerCommandService.java`](services/ariel-ledger-service/src/main/java/io/ariel/ledger/service/LedgerCommandService.java) |
-| **Massive Data Streaming** | **Millions of Events/sec** | **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)** micro-batching + parallel writes to **ScyllaDB**, **ClickHouse**, and **Iceberg** + **`ariel.dlq`** isolation | [`ValidatedTransactionStreamProcessor.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java) |
+| **Zero Data Loss (`RPO=0`)** | **Zero Dual-Write Bugs** | **Transactional Outbox Pattern** (`Propagation.MANDATORY` + `FOR UPDATE SKIP LOCKED`) + `@Version` Optimistic Locking + Verified Kafka `acks=all` Relay | [`TransactionalOutboxPublisher.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)<br>[`OutboxRelayWorker.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxRelayWorker.java) |
+| **Massive Data Streaming** | **Millions of Events/sec** | **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)** micro-batching + real **ClickHouse `JSONEachRow` `MergeTree`** & **ScyllaDB `UNLOGGED BATCH` CQL** sinks + **`ariel.dlq`** isolation | [`ValidatedTransactionStreamProcessor.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java)<br>[`ClickHouseHttpSinkClient.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/sink/ClickHouseHttpSinkClient.java) |
 | **High-Speed Batch Engine** | **`~18,750+` records/sec**<br>(8 VT Partitions) | **Spring Batch 6 + Java 25 Virtual Thread Partitions** + **$O(1)$ Keyset Seek Pagination** (`ExecutionContext` checkpoints) + EOD Settlement & `REQUIRES_NEW` **`ariel.batch.dlq`** quarantine | [`ArielBatchJobsConfig.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/ArielBatchJobsConfig.java)<br>[`KeysetStagingItemReader.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/KeysetStagingItemReader.java) |
-| **Fault Resilience & Scale** | **`99.99%+` Availability**<br>**`3 -> 100+` Pods** | **Resilience4j** (`SemaphoreBulkhead`, `CircuitBreaker`), **Redis Lua Token-Bucket Rate Limiter**, **Kubernetes HPA + KEDA** | [`IngestionOrchestrationUseCase.java`](services/ariel-ingestion-service/src/main/java/io/ariel/ingestion/usecase/IngestionOrchestrationUseCase.java)<br>[`RedisTokenBucketRateLimiter.java`](services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java) |
+| **Fault Resilience & Scale** | **`99.99%+` Availability**<br>**`3 -> 100+` Pods** | Micrometer-bound **Resilience4j** (`ArielResilienceProperties`, `SemaphoreBulkhead`, `CircuitBreaker`), **Redis Lua Token-Bucket Rate Limiter**, **Kubernetes HPA + KEDA** | [`ArielObservabilityAutoConfiguration.java`](libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielObservabilityAutoConfiguration.java)<br>[`RedisTokenBucketRateLimiter.java`](services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java) |
 
 ---
 
@@ -158,7 +158,7 @@ All unit and integration tests run out-of-the-box with zero external setup requi
 
 ### 6.3 Start Local Infrastructure & Microservices
 ```bash
-# 1. Start PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, and ClickHouse:
+# 1. Start PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, ClickHouse, OpenTelemetry, Prometheus (:9090), and Grafana (:3000):
 docker compose up -d
 
 # 2. Boot the microservices (in separate terminals or via your IDE):
@@ -168,6 +168,9 @@ docker compose up -d
 ./gradlew :services:ariel-query-service:bootRun
 ./gradlew :services:ariel-batch-processor:bootRun
 ./gradlew :services:ariel-edge-gateway:bootRun
+
+# 3. Optional: Build a production Java 25 + ZGC + AppCDS container image:
+# docker build -f deploy/docker/Dockerfile.java25-cds --build-arg SERVICE_NAME=ariel-edge-gateway -t ariel-edge-gateway:latest .
 
 # 4. Run the automated 10,000-request Virtual Thread Load, Limits & Chaos Engineering suite:
 ./gradlew :tests:ariel-load-and-chaos-tests:test
@@ -235,13 +238,14 @@ We maintain a complete documentation suite in [`docs/`](docs/) designed so **Jun
 
 ## 8. Repository & AI-Native Project Layout
 
-This repository combines a 10-module Gradle Groovy monorepo (`libs/` + `services/`) with first-class AI coding agent customizations (`.agents/` & [`AGENTS.md`](AGENTS.md)):
+This repository combines a 12-module Gradle Groovy monorepo (`libs/` + `services/` + `tests/`) with production containerization, observability, CI/CD, and first-class AI coding agent customizations (`.agents/` & [`AGENTS.md`](AGENTS.md)):
 
 ```text
 ariel-system/
 ├── AGENTS.md                                              # Root AI Agent Constitution & Architecture Rules
 ├── README.md                                              # Project Overview, Business Context & Documentation Hub
 ├── LICENSE                                                # MIT License
+├── .github/workflows/ci.yml                               # GitHub Actions Java 25 + Gradle 9.5 CI & Benchmark Pipeline
 ├── settings.gradle / build.gradle                         # Root Gradle 9.5 Groovy DSL Multi-Project Configuration
 ├── gradle/libs.versions.toml                              # Centralized Version Catalog (Spring Boot 4.1.2, Java 25)
 ├── buildSrc/                                              # Shared Gradle Groovy Convention Plugins
@@ -250,19 +254,22 @@ ariel-system/
 │       └── ariel.spring-boot-service.gradle               # Spring Boot 4.1.2 service conventions & actuator setup
 ├── libs/                                                  # Shared Platform Libraries
 │   ├── ariel-common-domain/                               # Java 25 records, sealed RiskDecision, ScopedValue context
-│   ├── ariel-observability-starter/                       # Auto-configured correlation filter & RFC 9457 ProblemDetails
-│   ├── ariel-cache-starter/                               # L1 Caffeine + L2 Redis Near-Cache & Lua Idempotency
-│   └── ariel-outbox-starter/                              # Transactional Outbox entity, publisher & Kafka relay
+│   ├── ariel-observability-starter/                       # Correlation filter, RFC 9457 ProblemDetails & Resilience4j Metrics
+│   ├── ariel-cache-starter/                               # L1 Caffeine + L2 Redis Near-Cache, Pub/Sub & Lua Idempotency
+│   └── ariel-outbox-starter/                              # SKIP LOCKED Transactional Outbox & Kafka acks=all relay
 ├── services/                                              # Cloud-Native Microservices
 │   ├── ariel-edge-gateway/                                # Port 8080: API Gateway, Redis Lua Rate Limiter & Routing
 │   ├── ariel-ingestion-service/                           # Port 8081: Idempotency Barrier & Fast-Path Orchestrator
 │   ├── ariel-risk-engine/                                 # Port 8082: Sub-5ms Parallel StructuredTaskScope Risk Engine
 │   ├── ariel-ledger-service/                              # Port 8083: ACID Balance, Ledger & Transactional Outbox
-│   ├── ariel-stream-processor/                            # Port 8084: Kafka Consumer, Gatherers & Polyglot Sinks
-│   ├── ariel-query-service/                               # Port 8085: CQRS Read-Model Analytics & Dashboard API
+│   ├── ariel-stream-processor/                            # Port 8084: Kafka Consumer, Gatherers, ClickHouse & Scylla Sinks
+│   ├── ariel-query-service/                               # Port 8085: CQRS Read-Model ClickHouse/Scylla & Near-Cache API
 │   └── ariel-batch-processor/                             # Port 8086: Spring Batch 6 + Virtual Thread Partition Engine
-├── deploy/k8s/                                            # Multi-AZ Kubernetes Deployments, HPA & KEDA Scalers
-├── docker-compose.yml                                     # Local Polyglot Infrastructure (Postgres, Redis, Kafka, etc.)
+├── deploy/
+│   ├── docker/Dockerfile.java25-cds                       # Multi-stage Java 25 + Layered Boot + AppCDS + ZGC Dockerfile
+│   ├── observability/                                     # OpenTelemetry Collector, Prometheus & Grafana configs
+│   └── k8s/                                               # Multi-AZ Kubernetes Deployments, HPA & KEDA Scalers
+├── docker-compose.yml                                     # Local Polyglot + Observability Stack (Postgres, Kafka, OTel, Grafana)
 ├── tests/                                                 # Load, Stress, System Limits & Chaos Engineering Suites
 │   ├── ariel-load-and-chaos-tests/                        # Automated Java 25 High-Load (10k reqs), Limit & Chaos Tests
 │   ├── k6/ariel-scale-and-chaos.js                        # Grafana k6 4-Stage HPA & KEDA Autoscaling Spike Script

@@ -55,9 +55,11 @@ class IngestionControllerIntegrationTest {
                 }
                 """;
 
+        String idempotencyKey = "idem-http-" + java.util.UUID.randomUUID();
+
         mockMvc.perform(post("/api/v1/transactions")
                         .header(RequestContextHolder.HEADER_TENANT_ID, "tenant-http")
-                        .header(RequestContextHolder.HEADER_IDEMPOTENCY_KEY, "idem-http-101")
+                        .header(RequestContextHolder.HEADER_IDEMPOTENCY_KEY, idempotencyKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isAccepted())
@@ -66,7 +68,7 @@ class IngestionControllerIntegrationTest {
 
         mockMvc.perform(post("/api/v1/transactions")
                         .header(RequestContextHolder.HEADER_TENANT_ID, "tenant-http")
-                        .header(RequestContextHolder.HEADER_IDEMPOTENCY_KEY, "idem-http-101")
+                        .header(RequestContextHolder.HEADER_IDEMPOTENCY_KEY, idempotencyKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())

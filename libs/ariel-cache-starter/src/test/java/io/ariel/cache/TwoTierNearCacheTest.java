@@ -121,4 +121,23 @@ class TwoTierNearCacheTest {
                 .isInstanceOf(RedisIdempotencyService.IdempotencyStatus.ConcurrentInProgress.class);
         verify(redisTemplate, never()).delete(any(String.class));
     }
+
+    @Test
+    void nearCacheInvalidationSubscriberEvictsLocalL1KeyUponClusterPubSubMessage() {
+        var nearCache = new TwoTierNearCache(null, 1000, Duration.ofMinutes(5), Duration.ofMinutes(30));
+        var subscriber = new NearCacheInvalidationSubscriber(nearCache);
+
+        assertThat(nearCache.getOrLoad("tenant:rules:pod-sync", _ -> "v1-cached")).isEqualTo("v1-cached");
+        assertThat(nearCache.getOrLoad("tenant:rules:pod-sync", _ -> "v2-fresh")).isEqualTo("v1-cached");
+
+        // Simulate Redis Pub/Sub broadcast received from another pod
+        var pubSubMessage = new org.springframework.data.redis.connection.DefaultMessage(
+                TwoTierNearCache.INVALIDATION_CHANNEL.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                "tenant:rules:pod-sync".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        subscriber.onMessage(pubSubMessage, null);
+
+        // Next read misses L1 and reloads fresh value
+        assertThat(nearCache.getOrLoad("tenant:rules:pod-sync", _ -> "v2-fresh")).isEqualTo("v2-fresh");
+    }
 }

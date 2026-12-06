@@ -41,7 +41,9 @@ spec:
               name: http
           env:
             - name: JAVA_TOOL_OPTIONS
-              value: "--enable-preview -XX:+UseZGC -XX:MaxRAMPercentage=75.0"
+              value: "--enable-preview -XX:+UseZGC -XX:MaxRAMPercentage=75.0 -XX:SharedArchiveFile=application.jsa"
+            - name: ARIEL_CACHE_PUBSUB_ENABLED
+              value: "true"
           resources:
             requests:
               cpu: "500m"

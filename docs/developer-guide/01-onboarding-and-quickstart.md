@@ -11,8 +11,8 @@ Before building the project, verify that your workstation has the following inst
 | Tool | Required Version | Why We Use It | Check Command |
 | :--- | :--- | :--- | :--- |
 | **Java Development Kit (JDK)** | **Java 25 LTS** (e.g., Temurin 25.0.3+) | Powers Virtual Threads, `ScopedValue`, `StructuredTaskScope`, Stream `Gatherers`, and Generational ZGC. | `java -version` |
-| **Gradle** | **Gradle 9.5+** (Included via `./gradlew`) | Builds the 10-module Groovy DSL monorepo using centralized version catalogs (`gradle/libs.versions.toml`). | `./gradlew -version` |
-| **Docker & Docker Compose** | **Docker 24+** | Runs local PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, and ClickHouse containers. | `docker compose version` |
+| **Gradle** | **Gradle 9.5+** (Included via `./gradlew`) | Builds the 12-module Groovy DSL monorepo using centralized version catalogs (`gradle/libs.versions.toml`). | `./gradlew -version` |
+| **Docker & Docker Compose** | **Docker 24+** | Runs local PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, ClickHouse, OpenTelemetry Collector, Prometheus (`:9090`), and Grafana (`:3000`). | `docker compose version` |
 | **PlantUML + Graphviz** *(Optional)* | Any recent version | Renders `.puml` architecture diagrams in `docs/architecture/` into `.svg` and `.png`. | `plantuml -version` |
 
 ---
@@ -30,14 +30,16 @@ ariel-system/
 │   ├── ariel-observability-starter/    # Auto-configured correlation headers & RFC 9457 ProblemDetails
 │   ├── ariel-cache-starter/            # Two-Tier Near-Cache (L1 Caffeine + L2 Redis) & Idempotency
 │   └── ariel-outbox-starter/           # Transactional Outbox entities, publisher & Kafka relay
-├── services/                           # The 6 independently deployable Spring Boot 4.1.2 microservices
+├── services/                           # The 7 independently deployable Spring Boot 4.1.2 microservices
 │   ├── ariel-edge-gateway/             # Port 8080: API Gateway, Redis Lua Rate Limiter, Routing
 │   ├── ariel-ingestion-service/        # Port 8081: Idempotency Barrier & Fast-Path Orchestrator
 │   ├── ariel-risk-engine/              # Port 8082: Sub-5ms Parallel Fraud/Risk Decision Engine
 │   ├── ariel-ledger-service/           # Port 8083: ACID Balance, Double-Entry Ledger & Outbox TX
-│   ├── ariel-stream-processor/         # Port 8084: Kafka Consumer, Micro-Batching & Polyglot Sinks
-│   └── ariel-query-service/            # Port 8085: CQRS Read-Only Analytics & Dashboard API
-├── deploy/k8s/                         # Production Kubernetes Deployments, HPA & KEDA manifests
+│   ├── ariel-stream-processor/         # Port 8084: Kafka Consumer, ClickHouse & ScyllaDB Sinks
+│   ├── ariel-query-service/            # Port 8085: CQRS Read-Only ClickHouse/Scylla & Near-Cache API
+│   └── ariel-batch-processor/          # Port 8086: Spring Batch 6 + Virtual Thread Partition Engine
+├── deploy/                             # Dockerfile.java25-cds, OTel/Prometheus/Grafana & K8s HPA/KEDA
+├── .github/workflows/ci.yml            # GitHub Actions CI & Virtual Thread Load Benchmark pipeline
 ├── docs/                               # Architecture diagrams (.puml/.png/.svg) & Developer Guides
 └── .agents/                            # AI coding agent personas, skills, rules, and prompts
 ```
@@ -165,11 +167,14 @@ curl -s http://localhost:8080/api/v1/analytics/tenants/tenant-acme/summary \
   -H "X-Tenant-Id: tenant-acme" | jq .
 ```
 
-### D. Check Health Probes & Prometheus Metrics
-Every service exposes Kubernetes readiness/liveness probes and Prometheus metrics on its actuator port:
+### D. Check Health Probes, Prometheus (`:9090`) & Grafana (`:3000`)
+Every service exposes Kubernetes readiness/liveness probes and Micrometer/Resilience4j metrics on its actuator port, scraped automatically by Prometheus when `docker compose up -d` is running:
 ```bash
 curl -s http://localhost:8081/actuator/health
 curl -s http://localhost:8081/actuator/prometheus | head -n 30
+# Local Prometheus UI: http://localhost:9090
+# Local Grafana UI:    http://localhost:3000 (auto-provisioned Prometheus datasource)
+# OTel Collector HTTP: http://localhost:4318
 ```
 
 ---

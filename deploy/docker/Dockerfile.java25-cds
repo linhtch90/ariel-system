@@ -1,0 +1,42 @@
+# ==============================================================================
+# Project Ariel — Multi-Stage Java 25 + Spring Boot 4.1.2 + AppCDS Dockerfile
+# Build example:
+#   ./gradlew :services:ariel-ingestion-service:bootJar
+#   docker build -f deploy/docker/Dockerfile.java25-cds \
+#     --build-arg JAR_FILE=services/ariel-ingestion-service/build/libs/ariel-ingestion-service-1.0.0-SNAPSHOT.jar \
+#     -t ghcr.io/linhtch90/ariel-ingestion-service:1.0.0 .
+# ==============================================================================
+
+FROM eclipse-temurin:25-jre-noble AS builder
+WORKDIR /extract
+ARG JAR_FILE
+COPY ${JAR_FILE} application.jar
+RUN java -Djarmode=tools -jar application.jar extract --layers --launcher --destination extracted
+
+FROM eclipse-temurin:25-jre-noble AS runtime
+WORKDIR /app
+
+# Run as non-root cloud-native user
+RUN groupadd -r ariel && useradd -r -g ariel -u 10001 ariel
+
+COPY --from=builder /extract/extracted/dependencies/ ./
+COPY --from=builder /extract/extracted/spring-boot-loader/ ./
+COPY --from=builder /extract/extracted/snapshot-dependencies/ ./
+COPY --from=builder /extract/extracted/application/ ./
+
+# Generate Application Class-Data Sharing (AppCDS) archive for <2s cold pod startup during HPA/KEDA scale-out
+RUN java --enable-preview \
+    -XX:ArchiveClassesAtExit=application.jsa \
+    -Dspring.context.exit=onRefresh \
+    -Dspring.main.web-application-type=none \
+    -Dspring.flyway.enabled=false \
+    -Dspring.batch.job.enabled=false \
+    -Dmanagement.otlp.metrics.export.enabled=false \
+    org.springframework.boot.loader.launch.JarLauncher || true
+
+RUN chown -R ariel:ariel /app
+USER ariel
+
+ENV JAVA_TOOL_OPTIONS="--enable-preview -XX:+UseZGC -XX:MaxRAMPercentage=75.0 -XX:SharedArchiveFile=application.jsa"
+
+ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

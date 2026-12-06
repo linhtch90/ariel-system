@@ -136,4 +136,24 @@ class ObservabilityFilterAndProblemDetailIntegrationTest {
             assertThat(outboundReq.getHeaders().getFirst(RequestContextHolder.HEADER_IDEMPOTENCY_KEY)).isEqualTo("idem-out-88");
         });
     }
+
+    @Test
+    void bindsExternalizedResilience4jRegistriesToMicrometerMeterRegistry() {
+        var meterRegistry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var beanFactory = new org.springframework.beans.factory.support.StaticListableBeanFactory();
+        beanFactory.addBean("meterRegistry", meterRegistry);
+        var provider = beanFactory.getBeanProvider(io.micrometer.core.instrument.MeterRegistry.class);
+
+        var props = new ArielResilienceProperties(45.0f, 50, 5_000L, 150L, 75.0f, 250, 5L);
+        var cbRegistry = autoConfig.arielCircuitBreakerRegistry(props, provider);
+        var bhRegistry = autoConfig.arielBulkheadRegistry(props, provider);
+
+        var cb = cbRegistry.circuitBreaker("ingestion-downstream");
+        var bh = bhRegistry.bulkhead("ingestion-bulkhead");
+
+        assertThat(cb.getCircuitBreakerConfig().getFailureRateThreshold()).isEqualTo(45.0f);
+        assertThat(bh.getBulkheadConfig().getMaxConcurrentCalls()).isEqualTo(250);
+        assertThat(meterRegistry.find("resilience4j.circuitbreaker.state").gauge()).isNotNull();
+        assertThat(meterRegistry.find("resilience4j.bulkhead.available.concurrent.calls").gauge()).isNotNull();
+    }
 }

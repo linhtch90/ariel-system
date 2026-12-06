@@ -19,9 +19,17 @@ class AnalyticsQueryControllerIntegrationTest {
 
     @Test
     void servesTenantSummaryOverHttpFromReadThroughNearCache() throws Exception {
-        mockMvc.perform(get("/api/v1/analytics/tenants/tenant-dashboard-1/summary"))
+        String tenantId = "tenant-dashboard-" + java.util.UUID.randomUUID();
+
+        mockMvc.perform(get("/api/v1/analytics/tenants/" + tenantId + "/summary"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tenantId").value("tenant-dashboard-1"))
+                .andExpect(jsonPath("$.tenantId").value(tenantId))
                 .andExpect(jsonPath("$.totalTransactions").value(1250));
+
+        mockMvc.perform(get("/api/v1/analytics/tenants/" + tenantId + "/telemetry")
+                        .param("bucketDay", "2026-12-06")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
     }
 }

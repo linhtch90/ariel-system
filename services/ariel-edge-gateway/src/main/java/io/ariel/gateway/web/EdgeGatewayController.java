@@ -38,16 +38,16 @@ public class EdgeGatewayController {
             RedisTokenBucketRateLimiter rateLimiter,
             IngestionGatewayClient ingestionClient,
             QueryGatewayClient queryClient,
-            BatchGatewayClient batchClient
+            BatchGatewayClient batchClient,
+            CircuitBreakerRegistry circuitBreakerRegistry
     ) {
         this.rateLimiter = rateLimiter;
         this.ingestionClient = ingestionClient;
         this.queryClient = queryClient;
         this.batchClient = batchClient;
-        CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
-        this.ingestionCircuitBreaker = registry.circuitBreaker("ingestion-service");
-        this.queryCircuitBreaker = registry.circuitBreaker("query-service");
-        this.batchCircuitBreaker = registry.circuitBreaker("batch-processor");
+        this.ingestionCircuitBreaker = circuitBreakerRegistry.circuitBreaker("ingestion-service");
+        this.queryCircuitBreaker = circuitBreakerRegistry.circuitBreaker("query-service");
+        this.batchCircuitBreaker = circuitBreakerRegistry.circuitBreaker("batch-processor");
     }
 
     @PostMapping("/transactions")

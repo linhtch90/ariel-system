@@ -23,6 +23,19 @@ spring:
       port: ${REDIS_PORT:6379}
 
 ariel:
+  cache:
+    pubsub:
+      enabled: ${ARIEL_CACHE_PUBSUB_ENABLED:false}
+  clickhouse:
+    enabled: ${ARIEL_CLICKHOUSE_ENABLED:false}
+    url: ${CLICKHOUSE_URL:http://localhost:8123}
+    user: ${CLICKHOUSE_USER:ariel}
+    password: ${CLICKHOUSE_PASSWORD:ariel}
+  scylla:
+    enabled: ${ARIEL_SCYLLA_ENABLED:false}
+    host: ${SCYLLA_HOST:localhost}
+    port: ${SCYLLA_PORT:9042}
+    datacenter: ${SCYLLA_DC:datacenter1}
   stream:
     micro-batch-size: 100
     kafka-listener:
