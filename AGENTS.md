@@ -81,5 +81,6 @@ Before executing architectural, implementation, or testing tasks, consult the sp
   - [07-high-performance-batch-processing.md](docs/developer-guide/07-high-performance-batch-processing.md)
   - [architecture-deep-dive.md](docs/architecture/architecture-deep-dive.md)
   - [implementation_plan.md](docs/implementation_plan.md)
+  - [00-editorial-roadmap.md](docs/blog-series/00-editorial-roadmap.md) (17-article DEV.to technical blog series across 3 tracks)
 - **Open-Source Governance & CI/CD**:
   - [CONTRIBUTING.md](CONTRIBUTING.md) • [SECURITY.md](SECURITY.md) • [CHANGELOG.md](CHANGELOG.md) • [ci.yml](.github/workflows/ci.yml)

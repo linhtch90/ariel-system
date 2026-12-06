@@ -251,6 +251,7 @@ Our documentation in [`docs/`](docs/) is structured as a progressive **Junior-to
 | **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Spring Batch 6 + Virtual Thread partitions, $O(1)$ Keyset Seek pagination, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD reconciliation. |
 | **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Service boundary rationale across all 7 microservices, 4-tier hybrid streaming/batch/lakehouse architecture, and polyglot persistence matrix. |
 | **[Technical Specification & Module Graph](docs/implementation_plan.md)** | **All Engineers** | End-to-end module dependency graph, component specifications, and verification blueprint. |
+| **[DEV.to Technical Blog Series (17 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Community & All Levels** | 3 complete series covering **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, and **Java 25 & Spring Boot 4 (6 parts)**. |
 
 ---
 
@@ -286,8 +287,8 @@ ariel-system/
 │   ├── ariel-load-and-chaos-tests/                        # 10k VT Benchmark, 50k Batch Benchmark, Chaos & Governance Tests
 │   ├── k6/ariel-scale-and-chaos.js                        # Grafana k6 4-Stage HPA & KEDA Autoscaling Spike Script
 │   └── load-test.sh                                       # End-to-End Fast-Path & Idempotency Smoke Script
-├── .agents/                                               # AI Subagent Personas, Procedural Skills, Rules & Prompts
-└── docs/                                                  # PlantUML Diagrams (.puml/.svg/.png) & Developer Guides (01–07)
+├── .agents/                                               # AI Subagent Personas, Procedural Skills, Hooks, Rules & Prompts
+└── docs/                                                  # PlantUML Diagrams, Developer Guides (01–07) & 17-Post Blog Series
 ```
 
 ---
