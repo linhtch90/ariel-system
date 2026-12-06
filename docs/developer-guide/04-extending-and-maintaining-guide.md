@@ -75,7 +75,7 @@ Use the **Expand-and-Contract Pattern**:
 
 ## Recipe 4: How to Scaffold a Brand-New Microservice in the Monorepo
 
-If you need to add a 7th microservice (for example, `services/ariel-notification-service`):
+If you need to add an 8th microservice (for example, `services/ariel-notification-service`):
 1. Add `include 'services:ariel-notification-service'` to [`settings.gradle`](../../settings.gradle).
 2. Create `services/ariel-notification-service/build.gradle` with:
    ```groovy
@@ -114,7 +114,22 @@ If you need to add a 7th microservice (for example, `services/ariel-notification
 
 ---
 
-## Recipe 6: Updating Architecture Diagrams
+## Recipe 6: Enabling Live ClickHouse, ScyllaDB & Redis Pub/Sub Clusters
+
+By default, services degrade gracefully when external analytical clusters are offline so unit tests and laptop development work with zero Docker containers. When running against live clusters (`docker compose up -d` or Kubernetes), enable the live adapters via environment variables:
+
+```bash
+export ARIEL_CACHE_PUBSUB_ENABLED=true
+export ARIEL_CLICKHOUSE_ENABLED=true
+export CLICKHOUSE_HTTP_URL=http://localhost:8123
+export ARIEL_SCYLLA_ENABLED=true
+export SCYLLA_CONTACT_POINT=127.0.0.1
+export SCYLLA_PORT=9042
+```
+
+---
+
+## Recipe 7: Updating Architecture Diagrams
 
 Whenever you change service interactions, caching layers, or scaling topologies:
 1. Edit the corresponding `.puml` file in [`docs/architecture/`](../architecture/).
@@ -123,3 +138,7 @@ Whenever you change service interactions, caching layers, or scaling topologies:
    plantuml -DPLANTUML_LIMIT_SIZE=8192 -tsvg docs/architecture/*.puml
    plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng docs/architecture/*.puml
    ```
+
+---
+
+*[← 03 — Java 25 & Spring Boot 4.1.2 Codebase Tour](03-java25-springboot4-codebase-tour.md) • [README Home](../../README.md) • [05 — System Design, Structure & ADRs →](05-system-design-architecture-and-adrs.md)*

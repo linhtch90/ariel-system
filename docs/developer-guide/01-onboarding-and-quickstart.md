@@ -58,9 +58,9 @@ Run the full build and test suite from the project root:
 
 What happens when you run this command?
 1. Gradle compiles `buildSrc` convention plugins ([ariel.java25-conventions.gradle](../../buildSrc/src/main/groovy/ariel.java25-conventions.gradle)).
-2. Gradle compiles all 4 shared libraries (`libs/*`) and all 6 microservices (`services/*`) with Java 25 (`--enable-preview`).
-3. JUnit 5 executes unit and integration tests across all modules using Generational ZGC (`-XX:+UseZGC`).
-4. Spring Boot packages executable fat JARs (`bootJar`) for each of the 6 microservices.
+2. Gradle compiles all 4 shared libraries (`libs/*`), all 7 microservices (`services/*`), and the governance/benchmark suite (`tests/*`) with Java 25 (`--enable-preview`).
+3. JUnit 5 executes unit, integration, governance, and Virtual Thread benchmark tests across all 12 modules using Generational ZGC (`-XX:+UseZGC`).
+4. Spring Boot packages executable fat JARs (`bootJar`) for each of the 7 microservices.
 
 To run tests for a single microservice while iterating on code:
 ```bash
@@ -102,7 +102,10 @@ You can run the microservices in separate terminal tabs (or directly from your I
 # Terminal 5: Stream Processor Service (Port 8084)
 ./gradlew :services:ariel-stream-processor:bootRun
 
-# Terminal 6: Edge Gateway (Port 8080)
+# Terminal 6: High-Speed Batch Processor (Port 8086)
+./gradlew :services:ariel-batch-processor:bootRun
+
+# Terminal 7: Edge Gateway (Port 8080)
 ./gradlew :services:ariel-edge-gateway:bootRun
 ```
 
@@ -161,10 +164,12 @@ Notice that:
 - `"idempotentReplay": true` is returned in `<1ms` from the cache.
 - The customer's account balance in `ariel-ledger-service` is **NOT** charged a second time!
 
-### C. Query Real-Time Tenant Analytics (`HTTP 200 OK`)
+### C. Query Real-Time Tenant Analytics & Time-Series Telemetry (`HTTP 200 OK`)
 ```bash
 curl -s http://localhost:8080/api/v1/analytics/tenants/tenant-acme/summary \
   -H "X-Tenant-Id: tenant-acme" | jq .
+
+curl -s "http://localhost:8085/api/v1/analytics/tenants/tenant-acme/telemetry?bucketDay=2026-12-06&limit=20" | jq .
 ```
 
 ### D. Check Health Probes, Prometheus (`:9090`) & Grafana (`:3000`)
@@ -180,8 +185,13 @@ curl -s http://localhost:8081/actuator/prometheus | head -n 30
 ---
 
 ## Next Steps in Your Reading Journey
-- **Understand the Business Domain**: Read [02-business-domain-and-scenarios.md](02-business-domain-and-scenarios.md).
-- **Learn the Java 25 & Spring Boot 4.1.2 Code**: Read [03-java25-springboot4-codebase-tour.md](03-java25-springboot4-codebase-tour.md).
-- **Add Features & Maintain the System**: Read [04-extending-and-maintaining-guide.md](04-extending-and-maintaining-guide.md).
-- **Understand System Design, Project Structure & ADRs**: Read [05-system-design-architecture-and-adrs.md](05-system-design-architecture-and-adrs.md).
-- **Work with Unit, Integration, Load & Chaos Tests**: Read [06-performance-load-and-chaos-testing.md](06-performance-load-and-chaos-testing.md).
+- **Understand the Business Domain**: [02 — Business Domain, Invariants & Scenarios](02-business-domain-and-scenarios.md)
+- **Learn the Java 25 & Spring Boot 4.1.2 Code**: [03 — Java 25 & Spring Boot 4.1.2 Codebase Tour](03-java25-springboot4-codebase-tour.md)
+- **Add Features & Maintain the System**: [04 — Extending, Maintaining & SRE Playbook](04-extending-and-maintaining-guide.md)
+- **Understand System Design & ADRs**: [05 — System Design, Structure & ADRs](05-system-design-architecture-and-adrs.md)
+- **Work with Unit, Integration, Load & Chaos Tests**: [06 — Complete Testing Guide](06-performance-load-and-chaos-testing.md)
+- **Master Partitioned Batch & EOD Settlement**: [07 — High-Performance Batch Processing Guide](07-high-performance-batch-processing.md)
+
+---
+
+*Back to [README](../../README.md) • Next: [02 — Business Domain & Scenarios →](02-business-domain-and-scenarios.md)*

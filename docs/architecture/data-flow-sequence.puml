@@ -1,92 +1,127 @@
 @startuml data-flow-sequence
-skinparam backgroundColor #FAFAFA
-skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
 skinparam shadowing false
-skinparam defaultFontName "Inter, Helvetica, Arial, sans-serif"
+skinparam defaultFontName "Helvetica, Arial, sans-serif"
+skinparam defaultFontSize 12
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam SequenceLifeLineBorderColor #64748B
+skinparam SequenceGroupBorderColor #475569
+skinparam SequenceGroupBodyBackgroundColor #F8FAFC
 skinparam SequenceMessageAlign center
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
 
-title **Ariel System — Low-Latency Request & Durable Event Processing Flow**
+title **Project Ariel — End-to-End Fast Path (<15ms P99), Durable Streaming & Partitioned Batch Sequence**\n//Java 25 Virtual Threads, ScopedValue, StructuredTaskScope, Stream Gatherers & Spring Batch 6//
 
-actor "Client" as Client
-participant "Edge Gateway\n(Spring Cloud Gateway)" as Gateway #93C5FD
-participant "Ingestion Service\n(Java 25 Virtual Threads)" as Ingestion #BFDBFE
-database "L1/L2 Cache\n(Caffeine + Redis)" as Cache #FCD34D
-participant "Risk Engine\n(Structured Concurrency)" as Risk #BFDBFE
-participant "Ledger Service\n(Spring Boot 4.1.2)" as Ledger #BFDBFE
-database "PostgreSQL 17\n(Write + Outbox)" as DB #A7F3D0
-queue "Apache Kafka\n(KRaft Cluster)" as Kafka #F9A8D4
-participant "Stream Processor\n(Kafka Streams)" as Stream #BFDBFE
-database "ScyllaDB + ClickHouse\n(Read & OLAP Stores)" as OLAP #34D399
+actor "Client / Partner" as Client
+participant "**Edge Gateway**\n(:8080 WebMVC + Lua)" as Gateway #93C5FD
+participant "**Ingestion Service**\n(:8081 Virtual Threads)" as Ingestion #BFDBFE
+database "**Two-Tier Cache**\n(L1 Caffeine + L2 Redis 8)" as Cache #FCD34D
+participant "**Risk Engine**\n(:8082 StructuredTaskScope)" as Risk #BFDBFE
+participant "**Ledger Service**\n(:8083 ACID + Outbox)" as Ledger #BFDBFE
+database "**PostgreSQL 17**\n(Ledger, Outbox & Batch)" as DB #A7F3D0
+queue "**Apache Kafka**\n(KRaft 3.9 Cluster)" as Kafka #F9A8D4
+participant "**Stream Processor**\n(:8084 Gatherers)" as Stream #BFDBFE
+database "**ScyllaDB + ClickHouse**\n(CQL & MergeTree OLAP)" as OLAP #34D399
+participant "**Batch Processor**\n(:8086 Spring Batch 6)" as Batch #DDD6FE
 
-== Phase 1: Ultra-Low Latency Synchronous Ingestion & Validation (< 15ms P99) ==
+== Phase 1: Synchronous Ultra-Low Latency Fast Path (< 15ms P99) ==
 
-Client -> Gateway : POST /api/v1/events (Idempotency-Key, Payload)
+Client -> Gateway : POST /api/v1/transactions\n(X-Tenant-Id, Idempotency-Key, TransactionCommand)
 activate Gateway
-Gateway -> Cache : Check Rate Limit & JWT Blacklist (Redis Lua Script)
-Cache --> Gateway : Allowed (0.4ms)
+note right of Gateway
+  ""ScopedValueCorrelationFilter"" binds
+  ""RequestContext"" for Virtual Thread
+end note
+Gateway -> Cache : Atomic Redis Lua Token-Bucket Check
+Cache --> Gateway : Allowed (X-RateLimit-Remaining)
 
-Gateway -> Ingestion : Forward Request (gRPC / HTTP2 + TraceContext)
+Gateway -> Ingestion : @HttpExchange POST /api/v1/transactions\n(Propagates X-Correlation-Id, X-Tenant-Id, Idempotency-Key)
 activate Ingestion
 
-Ingestion -> Cache : GET Idempotency-Key (L1 -> L2 Redis)
-alt Duplicate Request Detected
-    Cache --> Ingestion : Cached Response Payload
-    Ingestion --> Gateway : 200 OK (Idempotent Replay)
+Ingestion -> Cache : Lua ""SET NX PX"" Idempotency Check (L1 -> L2)
+alt Completed Duplicate Retry (< 1ms Fast Replay)
+    Cache --> Ingestion : ""IdempotencyStatus.Completed(cachedReceipt)""
+    Ingestion --> Gateway : 200 OK (""idempotentReplay = true"")
     Gateway --> Client : 200 OK
-else New Request
-    Cache --> Ingestion : Cache Miss (Lock Acquired with TTL)
-    
-    Ingestion -> Risk : Evaluate Risk & Routing (gRPC)
+else Concurrent Duplicate In-Flight
+    Cache --> Ingestion : ""IdempotencyStatus.ConcurrentInProgress""
+    Ingestion --> Gateway : 409 Conflict (RFC 9457 ProblemDetail)
+    Gateway --> Client : 409 Conflict
+else New Transaction (Lock Acquired)
+    Cache --> Ingestion : ""IdempotencyStatus.Acquired(lockKey)""
+
+    Ingestion -> Risk : @HttpExchange POST /api/v1/risk/evaluate\n(Bulkhead + CircuitBreaker Protected)
     activate Risk
     note right of Risk
-      Uses **Java 25 StructuredTaskScope**
-      to fan-out parallel checks:
-      1. Velocity check (Redis)
-      2. Rule evaluation (L1 Caffeine)
-      3. Anomaly score
+      **Java 25 StructuredTaskScope.open(...)**
+      forks 3 child Virtual Threads (50ms deadline):
+      1. Redis L2 Velocity Counter
+      2. Caffeine L1 Tenant Rules (<100µs)
+      3. Heuristic Anomaly Scorer
     end note
-    Risk -> Cache : MGET Velocity Counters & Rules
-    Cache --> Risk : Feature Vector (0.8ms)
-    Risk --> Ingestion : RiskDecision(APPROVED, score=0.02)
+    Risk -> Cache : Parallel L1 Rule + L2 Velocity Lookups
+    Cache --> Risk : Rule Tier & Rolling Spend (<1ms)
+    Risk --> Ingestion : ""sealed RiskDecision.Approved(score=0.03)""
     deactivate Risk
 
-    Ingestion -> Ledger : RecordCommand(TransactionPayload)
+    Ingestion -> Ledger : @HttpExchange POST /api/v1/ledger/entries
     activate Ledger
-    Ledger -> DB : BEGIN TX\n1. INSERT INTO ledger_entries\n2. INSERT INTO outbox_events\nCOMMIT TX
+    Ledger -> DB : **Single ACID TX**:\n1. UPDATE ""account_balances"" (@Version)\n2. INSERT ""ledger_entries""\n3. INSERT ""outbox_events"" (""Propagation.MANDATORY"")
     DB --> Ledger : Committed
-    Ledger --> Ingestion : Ack (TxID)
+    Ledger --> Ingestion : 201 Created (LedgerEntryDto)
     deactivate Ledger
 
-    Ingestion -> Cache : SET Idempotency-Key = Result (TTL 24h)
-    Ingestion --> Gateway : 202 Accepted / 200 OK (TxID)
+    Ingestion -> Cache : Mark Idempotency Completed (24h TTL)
+    Ingestion --> Gateway : 202 Accepted (TransactionReceipt)
     deactivate Ingestion
-    Gateway --> Client : 202 Accepted (TxID)
+    Gateway --> Client : 202 Accepted (< 15ms P99)
     deactivate Gateway
 end
 
-== Phase 2: Asynchronous Durable Event Streaming & Large Data Handling ==
+== Phase 2: Zero-Dual-Write Outbox Relay & Parallel Polyglot Streaming ==
 
-DB -> Kafka : Outbox Relay / Debezium CDC publishes\nAvro Event to `ariel.transactions.validated`
-activate Kafka
+Ledger -> DB : ""SELECT ... FOR UPDATE SKIP LOCKED"" (Batch of 100)
+activate Ledger
+Ledger -> Kafka : Publish to ""ariel.transactions.validated""\n(Await ""sendFuture.get()"" Broker ISR ""acks=all"")
+Kafka --> Ledger : Broker ISR Ack
+Ledger -> DB : ""markPublished(now)""
+deactivate Ledger
 
-Kafka -> Stream : Consume Batch (Virtual Thread / Consumer Group)
+Kafka -> Stream : @KafkaListener Batch Poll
 activate Stream
+note right of Stream
+  Slices stream via **Java 25**
+  ""Stream.gather(Gatherers.windowFixed(100))""
+  and fans out via ""StructuredTaskScope""
+end note
 
-par Parallel Polyglot Sink Writes
-    Stream -> OLAP : Async Batch Insert into ScyllaDB (Time-Series Log)
+par Parallel Polyglot Micro-Batch Writes
+    Stream -> OLAP : ScyllaDB Partition ""UNLOGGED BATCH"" CQL Write
 else
-    Stream -> OLAP : Micro-Batch Append into ClickHouse (Real-Time Analytics)
+    Stream -> OLAP : ClickHouse HTTP ""JSONEachRow"" MergeTree Insert
 else
-    Stream -> Cache : Update Materialized View & Rolling Aggregations in Redis
+    Stream -> Cache : ""PUBLISH ariel:cache:invalidation""\n(Evicts Stale L1 Caffeine Entries Across All Pods)
 end
 
-alt Downstream Sink Transient Failure
-    Stream -> Stream : Exponential Backoff Retry (Resilience4j)
-else Poison Pill / Unrecoverable Failure
-    Stream -> Kafka : Publish to `ariel.dlq` with Error Headers & Alert OTel
+alt Malformed Poison-Pill Payload
+    Stream -> Kafka : Quarantine to ""ariel.dlq"" with Trace Headers
 end
-
 deactivate Stream
-deactivate Kafka
+
+== Phase 3: High-Throughput Partitioned Batch & EOD Settlement (Port 8086) ==
+
+Client -> Batch : POST /api/v1/batch/jobs/launch (or K8s 00:15 UTC CronJob)
+activate Batch
+Batch -> DB : 8 Virtual Thread Partitions execute O(1) Keyset Seek\n(""WHERE item_seq > :lastSeenSeq"" + ""ExecutionContext"" Checkpoints)
+alt Corrupt / Sanctioned Batch Item
+    Batch -> DB : Isolate in ""batch_dead_letters"" (""PROPAGATION_REQUIRES_NEW"")
+    Batch -> Kafka : Publish Alert to ""ariel.batch.dlq""
+end
+Batch -> DB : Parallel ""StructuredTaskScope"" EOD Tenant Settlement Upsert
+Batch --> Client : 200 OK (BatchJobExecutionDto — 22,000+ records/sec)
+deactivate Batch
 
 @enduml

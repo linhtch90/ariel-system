@@ -1,103 +1,103 @@
 # Architecture Deep-Dive — Project Ariel
 
-This document explains the **domain rationale**, **service responsibilities**, **data streaming vs. batch processing trade-offs**, **caching topology**, and **polyglot persistence strategy** behind **Project Ariel**.
+This document explains the **domain rationale**, **service boundaries across all 7 microservices**, **streaming vs. micro-batching vs. partitioned batch trade-offs**, **near-cache coherence**, and **polyglot persistence strategy** behind **Project Ariel**.
 
 ---
 
 ## 1. Domain Overview: Why Build Project Ariel?
 
-Modern cloud-native platforms in fintech, digital commerce, telecommunications, and IoT telemetry face a classic architectural tension:
+Modern cloud-native platforms in fintech, digital commerce, telecommunications, and high-frequency telemetry face a fundamental architectural tension:
 
-1. **Strict Transactional Fast Path (`<15ms P99`)**:
-   - Every incoming transaction or event must be authenticated, rate-limited, deduplicated (`Idempotency-Key`), evaluated for fraud/risk across multiple rules and velocity counters, and committed to an authoritative ACID ledger with **zero data loss** and **99.99%+ availability**.
-2. **Massive Analytical & Telemetry Data Volume (Petabyte Scale)**:
-   - Every transaction generates rich audit logs, time-series telemetry, rolling risk metrics, and analytical projections that must be queryable in real time across billions of rows—without ever degrading the `<15ms` transactional fast path.
+1. **Strict Transactional Fast Path (`< 15ms P99`)**:
+   - Every incoming checkout or payment command must be rate-limited per tenant, deduplicated (`Idempotency-Key`), evaluated for fraud/risk across velocity counters and rule graphs, and committed to an authoritative ACID ledger with **zero data loss (`RPO = 0`)** and **`99.99%+` availability**.
+2. **Massive Analytical, Settlement & Telemetry Volume (Petabyte Scale)**:
+   - Every transaction produces audit trails, rolling risk KPIs, End-of-Day (EOD) financial settlement obligations, and billion-row OLAP projections that must be processed and queried in sub-seconds—without ever contending with live customer checkouts.
 
-**Project Ariel** resolves this tension by combining **CQRS (Command Query Responsibility Segregation)**, **Two-Tier Near-Caching**, the **Transactional Outbox Pattern**, **Real-Time Event Streaming with Micro-Batching**, and **Polyglot Persistence** on **Java 25** and **Spring Boot v4.1.2**.
+**Project Ariel** resolves this tension by combining **CQRS (Command Query Responsibility Segregation)**, **Two-Tier Near-Caching with Redis Pub/Sub Invalidation**, the **`SKIP LOCKED` Transactional Outbox Pattern**, **Java 25 Stream Gatherers Micro-Batching**, **Partitioned Spring Batch 6**, and **Polyglot Persistence** on **Java 25 LTS** and **Spring Boot v4.1.2**.
 
 ---
 
-## 2. Deep-Dive into the 6 Microservices
+## 2. Deep-Dive into the 7 Microservices
 
 ### 2.1 `ariel-edge-gateway` (Port `8080`)
-- **What it is**: The perimeter API Gateway and traffic shield.
-- **Why it is here**: Protects internal microservices from unauthenticated requests, DDoS spikes, and noisy-neighbor tenants.
-- **Key Features**:
-  - TLS 1.3 termination and OAuth2/JWT validation.
-  - **Atomic Redis Lua Token-Bucket Rate Limiter**: Evaluates tenant/IP rate limits in a single network round-trip (`<0.5ms`), returning standardized RFC 9457 `HTTP 429 Too Many Requests` `ProblemDetail` payloads when burst limits are exceeded.
-  - Propagates W3C `traceparent`, `X-Correlation-Id`, `X-Tenant-Id`, and `Idempotency-Key` headers downstream.
+- **Role**: Perimeter API Gateway and multi-tenant traffic shield.
+- **Why it exists**: Isolates internal microservices from noisy-neighbor bursts, malformed payloads, and cascading downstream timeouts.
+- **Key Mechanics**:
+  - **Atomic Redis Lua Token-Bucket Rate Limiter** ([`RedisTokenBucketRateLimiter`](../../services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java)): Evaluates tenant burst quotas in a single Redis round-trip (`<0.5ms`), emitting `X-RateLimit-Remaining` headers or RFC 9457 `HTTP 429 Too Many Requests` `ProblemDetail` responses.
+  - **Context Binding & Circuit-Broken Routing**: Binds `X-Correlation-Id`, `X-Tenant-Id`, and `Idempotency-Key` into Java 25 `ScopedValue<RequestContext>` and routes downstream via Spring 7 `@HttpExchange` interfaces wrapped in Micrometer-instrumented Resilience4j circuit breakers.
 
 ### 2.2 `ariel-ingestion-service` (Port `8081`)
-- **What it is**: The frontline synchronous command coordinator.
-- **Why it is here**: Guarantees **exactly-once command acceptance** even when mobile/web clients or partner gateways aggressively retry timed-out requests during network blips.
-- **Key Features**:
-  - **Idempotency Barrier**: Checks `L1 Caffeine -> L2 Redis` (`SET key IN_PROGRESS NX EX 60`). Duplicate retries immediately receive the cached response (`<1ms`) without re-running risk checks or double-charging the ledger.
-  - **Fast-Path Orchestration**: Calls `ariel-risk-engine` and `ariel-ledger-service` over **Java 25 Virtual Threads** using Spring Boot 4.1.2 `@HttpExchange` declarative clients protected by **Resilience4j** circuit breakers and semaphore bulkheads.
+- **Role**: Frontline synchronous command coordinator.
+- **Why it exists**: Guarantees **100% idempotent command execution** even when mobile apps or partner gateways aggressively retry timed-out requests.
+- **Key Mechanics**:
+  - **Idempotency Barrier** ([`RedisIdempotencyService`](../../libs/ariel-cache-starter/src/main/java/io/ariel/cache/RedisIdempotencyService.java)): Executes an atomic Lua `SET NX PX` lock (`__IN_PROGRESS__` $\rightarrow$ 24h completed JSON receipt). Duplicate retries replay in `<1ms` (`HTTP 200 OK`, `idempotentReplay: true`); concurrent in-flight duplicates receive `HTTP 409 Conflict` (`DUPLICATE_IN_FLIGHT_REQUEST`).
+  - **Exhaustive Fast-Path Orchestration**: Calls `ariel-risk-engine` protected by `SemaphoreBulkhead` + `CircuitBreaker`, matches exhaustively over `sealed interface RiskDecision`, and commits approved commands to `ariel-ledger-service`.
 
 ### 2.3 `ariel-risk-engine` (Port `8082`)
-- **What it is**: The sub-5ms fraud, compliance, and routing decision engine.
-- **Why it is here**: Prevents fraudulent, over-limit, or anomalous transactions *before* any ledger state is mutated.
-- **Key Features**:
-  - **Java 25 Structured Concurrency (`StructuredTaskScope.ShutdownOnFailure`)**: Fans out 3 parallel checks on child Virtual Threads with automatic `ScopedValue` context inheritance and a strict `5ms` deadline:
+- **Role**: Sub-5ms parallel fraud, compliance, and routing engine.
+- **Why it exists**: Blocks fraudulent, sanctioned, or over-limit transactions *before* any ledger balance is touched.
+- **Key Mechanics**:
+  - **Java 25 Structured Concurrency** (`StructuredTaskScope.open(Joiner.awaitAllSuccessfulOrThrow(), cf -> cf.withTimeout(...))`): Spawns 3 child Virtual Threads with automatic zero-copy `ScopedValue` inheritance:
     1. **Account Velocity Check**: Queries/increments rolling spending counters in Redis (`L2`).
-    2. **Tenant Rule Graph Evaluation**: Evaluates tenant-specific compliance rules cached in pod-local **Caffeine (`L1`)** (`<100µs`).
-    3. **Heuristic Anomaly Scorer**: Evaluates transaction amount, geo-velocity, and device fingerprint patterns.
-  - Returns an exhaustive Java 25 `sealed interface RiskDecision` (`Approved`, `Rejected`, `ManualReviewRequired`).
+    2. **Tenant Rule Graph Evaluation**: Reads hot tenant compliance tiers from pod-local **Caffeine (`L1`)** (`<100µs`).
+    3. **Heuristic Anomaly Scorer**: Evaluates amount thresholds, region risk, and device fingerprint trust.
+  - Degrades safely to `RiskDecision.ManualReviewRequired` if a downstream dependency exceeds its strict deadline.
 
 ### 2.4 `ariel-ledger-service` (Port `8083`)
-- **What it is**: The authoritative ACID system of record for financial balances and transaction state.
-- **Why it is here**: Guarantees strict accounting integrity and **eliminates dual-write bugs** between the database and Apache Kafka.
-- **Key Features**:
-  - Updates `account_balances` (using `@Version` optimistic locking to prevent lost updates under concurrency) and inserts immutable `ledger_entries` in **PostgreSQL 17**.
-  - **Transactional Outbox Pattern**: Inserts an `OutboxEvent` into `outbox_events` within the **exact same PostgreSQL ACID transaction**. An asynchronous Outbox Relay (`FOR UPDATE SKIP LOCKED`) or Debezium CDC streams committed events to Apache Kafka with `acks=all`.
+- **Role**: Authoritative ACID financial system of record.
+- **Why it exists**: Enforces strict accounting integrity and **eliminates dual-write bugs** between PostgreSQL and Apache Kafka.
+- **Key Mechanics**:
+  - Updates `account_balances` with `@Version` optimistic locking and appends immutable `ledger_entries` in **PostgreSQL 17** (Flyway-managed).
+  - **`SKIP LOCKED` Transactional Outbox**: [`TransactionalOutboxPublisher`](../../libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java) (`Propagation.MANDATORY`) stages `OutboxEventEntity` in the exact same ACID transaction. [`OutboxRelayWorker`](../../libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxRelayWorker.java) polls unpublished rows using `FOR UPDATE SKIP LOCKED` and awaits `sendFuture.get(...)` Kafka broker ISR acknowledgment (`acks=all`) before marking rows published.
 
 ### 2.5 `ariel-stream-processor` (Port `8084`)
-- **What it is**: The high-throughput asynchronous Kafka consumer and polyglot data router.
-- **Why it is here**: Decouples heavy analytical/time-series writes from the synchronous checkout path and scales elastically with event volume.
-- **Key Features**:
-  - **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)**: Groups incoming Kafka records into micro-batches for high-efficiency bulk database writes.
-  - **Parallel Polyglot Sink Fan-Out**: Uses `StructuredTaskScope` to write concurrently to **ScyllaDB**, **ClickHouse**, **Redis** (live rolling KPIs), and **Apache Iceberg**.
-  - **Non-Blocking Retries & Dead Letter Queue (`ariel.dlq`)**: Routes transient failures to backoff retry topics (`1s -> 5s -> 30s`) and isolates malformed poison-pill records into `ariel.dlq` with full OpenTelemetry trace headers.
+- **Role**: High-throughput asynchronous Kafka consumer and polyglot sink router.
+- **Why it exists**: Decouples analytical persistence from checkout latency and scales elastically with Kafka partition lag.
+- **Key Mechanics**:
+  - **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)**: Slices continuous Kafka record batches into optimal 100-event micro-windows.
+  - **Parallel Polyglot Sink Fan-Out**: Uses `StructuredTaskScope` to execute concurrent writes via [`ScyllaCqlTelemetrySinkClient`](../../services/ariel-stream-processor/src/main/java/io/ariel/stream/sink/ScyllaCqlTelemetrySinkClient.java) (single-partition `UNLOGGED BATCH` CQL), [`ClickHouseHttpSinkClient`](../../services/ariel-stream-processor/src/main/java/io/ariel/stream/sink/ClickHouseHttpSinkClient.java) (`JSONEachRow` NDJSON into `MergeTree`), and Redis Pub/Sub L1 cache invalidation (`ariel:cache:invalidation`).
+  - **Poison-Pill Quarantine (`ariel.dlq`)**: Malformed records are isolated into `ariel.dlq` without halting valid micro-batches.
 
 ### 2.6 `ariel-query-service` (Port `8085`)
-- **What it is**: The dedicated CQRS Read-Model API for dashboards, reporting, and history lookups.
-- **Why it is here**: Ensures complex analytical queries and historical scans never touch or slow down the live PostgreSQL write ledger.
-- **Key Features**:
-  - Serves sub-second tenant analytics from **ClickHouse**, time-series telemetry trails from **ScyllaDB**, and hot projections from the **Two-Tier Near-Cache (`Caffeine L1 + Redis L2`)**.
+- **Role**: Dedicated CQRS Read-Model API for merchant dashboards and audit trails.
+- **Why it exists**: Guarantees analytical queries never contend for locks or I/O on the PostgreSQL OLTP ledger.
+- **Key Mechanics**:
+  - Queries parameterized real-time OLAP summaries (`quantile(0.99)`, revenue, high-risk counts) via [`ClickHouseOlapQueryClient`](../../services/ariel-query-service/src/main/java/io/ariel/query/adapter/ClickHouseOlapQueryClient.java) and daily time-series partitions via [`ScyllaTelemetryQueryClient`](../../services/ariel-query-service/src/main/java/io/ariel/query/adapter/ScyllaTelemetryQueryClient.java), fronted by `TwoTierNearCache`.
+
+### 2.7 `ariel-batch-processor` (Port `8086`)
+- **Role**: High-speed partitioned batch ingestion, EOD settlement reconciliation, and housekeeping engine.
+- **Why it exists**: Handles bounded multi-million-row partner files and deterministic `00:15 UTC` accounting cutoffs at `22,000+ records/sec` without impacting live fast-path pods.
+- **Key Mechanics**:
+  - Combines **Spring Batch 6.0.6** with **Java 25 Virtual Thread Partitions** (`BucketRangePartitioner`), **$O(1)$ Keyset Seek Pagination** (`KeysetStagingItemReader` + `ExecutionContext` checkpoints), `PROPAGATION_REQUIRES_NEW` dead-letter quarantine (`ariel.batch.dlq`), and parallel `StructuredTaskScope` EOD tenant settlement aggregation.
 
 ---
 
-## 3. Why Data Streaming Instead of Traditional Batch Processing?
+## 3. The 4-Tier Hybrid Data Architecture (Streaming + Micro-Batch + Spring Batch + Lakehouse)
 
-### 3.1 The Architectural Flaws of Batch-Only Processing for Real-Time Systems
-In legacy architectures, operational databases (PostgreSQL/Oracle) handle writes all day, and a scheduled **Batch Job** (cron, Spark, Spring Batch) runs every hour or at midnight to extract data, compute fraud metrics, and populate reporting tables.
-
-At cloud-native scale, batch-only processing fails in four ways:
-1. **Delayed Fraud & Risk Detection**: If a compromised account executes 500 transactions/sec, an hourly batch job discovers the velocity spike up to 60 minutes too late. Real-time streaming updates velocity counters in **under 100ms**, stopping fraud on the very next request.
-2. **Spiky "Batch Storms" on Operational Databases**: Scanning millions of rows from PostgreSQL every hour causes massive I/O and CPU spikes that degrade P99 latency for live users. Streaming extracts changes incrementally as they happen.
-3. **Downstream Coupling Without a Buffer**: Without a durable event stream (Apache Kafka), any traffic spike must either be processed synchronously (crashing downstream stores) or dropped. Kafka acts as a **durable shock absorber**, buffering millions of events on disk while **KEDA** scales out `ariel-stream-processor` pods.
-4. **Coarse Failure Recovery**: When a multi-hour batch job fails near completion, recovery requires expensive re-runs or manual cleanup. Kafka consumer groups track exact partition offsets and isolate individual poison-pill records to `ariel.dlq`.
-
-### 3.2 How Ariel Combines Streaming, Micro-Batching, and Cold Batch Lakehouse
-Rather than treating Streaming and Batch as mutually exclusive, **Project Ariel** uses a **3-tier hybrid data pipeline**:
+Rather than treating Streaming and Batch as mutually exclusive, **Project Ariel** orchestrates four complementary tiers:
 
 1. **Continuous Event Streaming (`Apache Kafka KRaft`)**:
-   - Events are emitted immediately via the Transactional Outbox for sub-second end-to-end propagation.
-2. **In-Stream Micro-Batching (`Java 25 Gatherers.windowFixed`)**:
-   - Columnar and wide-column databases (**ClickHouse** and **ScyllaDB**) perform poorly on single-row inserts but excel at batch inserts.
-   - `ariel-stream-processor` consumes continuous Kafka streams, groups them in memory using `Stream.gather(Gatherers.windowFixed(100))`, and flushes micro-batches in parallel—achieving **sub-200ms real-time freshness** with **batch-grade write efficiency**.
-3. **Cold Lakehouse Batch Processing (`Apache Iceberg on S3/MinIO`)**:
-   - Long-horizon workloads—such as quarterly regulatory audits, historical backfills, and training deep-learning fraud models over 12 months of data—run as true batch jobs over **Apache Iceberg Parquet tables**, completely isolated from live production databases.
+   - Committed transactions propagate immediately via the `SKIP LOCKED` Transactional Outbox for sub-second fraud velocity updates and event fan-out.
+2. **In-Stream Micro-Batching (`Java 25 Gatherers.windowFixed(100)`)**:
+   - Columnar and wide-column engines (**ClickHouse** & **ScyllaDB**) thrive on batched writes rather than single-row inserts. Micro-windowing continuous streams achieves **sub-200ms freshness** with **batch-level write efficiency**.
+3. **Partitioned Operational Batch (`Spring Batch 6 + Keyset Seek`)**:
+   - Bounded bulk partner payouts, daily `00:15 UTC` EOD settlement statements, and aged Outbox pruning run as checkpointed, restartable multi-partition jobs on `ariel-batch-processor`.
+4. **Cold Lakehouse Archival (`Apache Iceberg on S3/MinIO`)**:
+   - Multi-year regulatory retention, historical backfills, and ML fraud model training operate over immutable Parquet tables on object storage.
 
 ---
 
-## 4. Polyglot Persistence Matrix: Why Each Database Was Chosen
+## 4. Polyglot Persistence Matrix
 
-| Data Store | Role in Project Ariel | Access Pattern | Why This Engine Instead of Others? |
+| Data Store | Role in Project Ariel | Production Adapter / Pattern | Architectural Rationale |
 | :--- | :--- | :--- | :--- |
-| **Caffeine (L1 Cache)** | Pod-local in-memory hot cache | Read-heavy (`<100µs`), invalidated via Redis Pub/Sub | Zero network serialization overhead for hot tenant rules and configs. |
-| **Redis 8 / Valkey (L2 Cache)** | Distributed cache, idempotency locks, rate limits, velocity counters | Atomic Lua scripts, `MGET`/`INCRBYFLOAT` (`<1ms`) | Shared sub-millisecond state across 100+ horizontally scaled pods. |
-| **PostgreSQL 17** | ACID Transaction Ledger & Outbox | Strict ACID transactions, `@Version` optimistic locking, `SKIP LOCKED` | Unmatched relational integrity and transactional guarantees for financial balances. |
-| **ScyllaDB / Cassandra** | High-velocity raw telemetry & audit log | Massive write IOPS, point-in-time & partition range reads by `(tenant_id, day)` | Masterless wide-column ring scales write throughput linearly across nodes without lock contention. |
-| **ClickHouse** | Real-time OLAP analytics engine | Append-only micro-batches; heavy `SUM`/`COUNT`/`quantile(0.99)` scans | Columnar compression and vectorized execution scan billions of rows in milliseconds. |
-| **Apache Iceberg (S3/MinIO)** | Cold data lakehouse | Parquet compaction, time-travel batch queries, ML training | Object storage cost-efficiency for petabytes of multi-year historical data. |
+| **Caffeine (L1 Cache)** | Pod-local in-memory hot cache (`<100µs`) | `TwoTierNearCache` + `NearCacheInvalidationSubscriber` | Zero network or serialization overhead for hot tenant rules and repeated reads. |
+| **Redis 8 / Valkey (L2)** | Shared cache, Lua idempotency locks, rate limits, Pub/Sub | `RedisIdempotencyService`, `RedisTokenBucketRateLimiter` | Sub-millisecond coordination and Pub/Sub cache coherence across `100+` pods. |
+| **PostgreSQL 17** | ACID Ledger, `SKIP LOCKED` Outbox & Spring Batch repository | JPA `@Version`, `PESSIMISTIC_WRITE` (`timeout=-2`), `KeysetStagingItemReader` | Strict ACID guarantees for financial balances, zero-dual-write outbox, and checkpointed batch metadata. |
+| **ScyllaDB / Cassandra** | High-velocity time-series telemetry & audit log | `ScyllaCqlTelemetrySinkClient` (`UNLOGGED BATCH` by `(tenant_id, bucket_day)`) | Masterless wide-column ring scales write IOPS linearly without cross-partition lock contention. |
+| **ClickHouse** | Real-time columnar OLAP analytics engine | `ClickHouseHttpSinkClient` (`JSONEachRow` `MergeTree`) & `ClickHouseOlapQueryClient` | Vectorized columnar compression computes `SUM`, `AVG`, and `quantile(0.99)` over billions of rows in milliseconds. |
+| **Apache Iceberg** | Petabyte cold data lakehouse | Parquet EOD settlement & audit archival | Cost-efficient object storage with schema evolution and time-travel queries for ML and compliance. |
+
+---
+
+*Back to [README](../../README.md) • Continue to [Technical Specification & Module Graph](../implementation_plan.md)*

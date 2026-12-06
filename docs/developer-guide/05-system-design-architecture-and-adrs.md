@@ -4,7 +4,7 @@ This document is the authoritative **System Design & Architecture Decision Recor
 1. **System Design & Capacity Engineering** (SLAs, RPS sizing, and the millisecond-by-millisecond `<15ms` latency budget)
 2. **Project Structure & Module Design** (why the monorepo and packages are structured the way they are)
 3. **End-to-End Architectural Patterns** (CQRS, Two-Tier Near-Cache, Outbox, Defense-in-Depth Resilience)
-4. **Reasons for Every Technical Choice (ADR-001 through ADR-008)** comparing our chosen stack against industry alternatives
+4. **Reasons for Every Technical Choice (ADR-001 through ADR-009)** comparing our chosen stack against industry alternatives
 
 ---
 
@@ -74,9 +74,14 @@ flowchart TD
         LDG["ariel-ledger-service (:8083)"]
         STR["ariel-stream-processor (:8084)"]
         QRY["ariel-query-service (:8085)"]
+        BAT["ariel-batch-processor (:8086)"]
     end
 
-    Layer1 --> Layer2 --> Layer3
+    subgraph Layer4["4. Governance, Load & Chaos Verification (tests/)"]
+        TST["ariel-load-and-chaos-tests"]
+    end
+
+    Layer1 --> Layer2 --> Layer3 --> Layer4
 ```
 
 #### Why Separate `libs/*` from `services/*`?
@@ -85,7 +90,7 @@ flowchart TD
    - `services/*` depend on `libs/*`.
    - `libs/*` **never** depend on `services/*`.
    - No microservice ever imports another microservice's JAR (`ariel-ingestion-service` never depends on `ariel-risk-engine` code; they only share immutable DTO contracts from `libs:ariel-common-domain`).
-3. **Centralized Build Governance (`buildSrc`)**: If we upgrade Spring Boot or add a JVM flag (`-XX:+UseZGC`), we change **one line** in `buildSrc/src/main/groovy/ariel.java25-conventions.gradle` or `gradle/libs.versions.toml`, and all 10 modules inherit it immediately.
+3. **Centralized Build Governance (`buildSrc`)**: If we upgrade Spring Boot or add a JVM flag (`-XX:+UseZGC`), we change **one line** in `buildSrc/src/main/groovy/ariel.java25-conventions.gradle` or `gradle/libs.versions.toml`, and all 12 modules inherit it immediately.
 
 ### 2.2 Internal Package Structure Inside Each Microservice
 
@@ -153,13 +158,13 @@ Below are the 8 foundational technical decisions behind **Project Ariel**, inclu
 ---
 
 ### ADR-003: Why Gradle 9.5 (Groovy DSL + Version Catalog + `buildSrc`) Instead of Maven?
-- **Context**: Building a 10-module monorepo (`4 shared libs` + `6 services`) requires fast incremental builds and zero copy-pasted configuration.
+- **Context**: Building a 12-module monorepo (`4 shared libs` + `7 services` + `1 load/chaos/governance suite`) requires fast incremental builds and zero copy-pasted configuration.
 - **Alternatives Considered**:
-  1. *Apache Maven (`pom.xml`)*: Requires verbose XML repetition across 11 `pom.xml` files and slower sequential module builds.
+  1. *Apache Maven (`pom.xml`)*: Requires verbose XML repetition across 13 `pom.xml` files and slower sequential module builds.
   2. ***Chosen* — Gradle 9.5 (Groovy DSL) with `gradle/libs.versions.toml` and `buildSrc` convention plugins**:
 - **Reason for Choice**:
-  - Service `build.gradle` files are only **10–15 lines long** because all Java 25 compiler flags (`--enable-preview`, `-parameters`), ZGC runtime flags (`-XX:+UseZGC`), Spring Boot BOM imports, and test configurations live once in `buildSrc/src/main/groovy/ariel.java25-conventions.gradle`.
-  - Gradle's task caching, incremental compilation, and parallel execution build and test all 10 modules in seconds.
+  - Service `build.gradle` files are only **10–20 lines long** because all Java 25 compiler flags (`--enable-preview`, `-parameters`), ZGC runtime flags (`-XX:+UseZGC`), Spring Boot BOM imports, and test configurations live once in `buildSrc/src/main/groovy/ariel.java25-conventions.gradle`.
+  - Gradle's task caching, incremental compilation, and parallel execution build and test all 12 modules in seconds.
 
 ---
 
@@ -215,3 +220,20 @@ Below are the 8 foundational technical decisions behind **Project Ariel**, inclu
 - **Reason for Choice**:
   - **Stateless API Pods (`Kubernetes HPA`)**: Scale out (`3 -> 100+ pods`) based on live **CPU, Memory, and HTTP RPS/Latency**.
   - **Kafka Consumer Pods (`KEDA`)**: An I/O-bound Kafka consumer pod may only use 25% CPU while falling behind by 500,000 messages in Kafka! CPU-only HPA would fail to scale it. **KEDA** reads **Apache Kafka Consumer Group Lag** directly (`lagThreshold: 5000`) and scales `ariel-stream-processor` from `3 -> 64` pods immediately when event backlog grows.
+
+---
+
+### ADR-009: Why Spring Batch 6 + Virtual Thread Partitions + $O(1)$ Keyset Seek Pagination for Bulk & Cutoff Workloads?
+- **Context**: Partner payout files (`1M+` rows), daily `00:15 UTC` End-of-Day (EOD) tenant settlement statements, and aged Outbox archival require bounded, checkpointed, restartable processing without degrading live `<15ms` checkouts.
+- **Alternatives Considered**:
+  1. *Ad-Hoc `@Scheduled` Loops with `LIMIT / OFFSET`*: Degrades to $O(N^2)$ full-table scans on deep pages and lacks per-chunk restart checkpoints or item-level skip quarantine.
+  2. *External Apache Spark Cluster*: Heavy operational overhead for relational ledger settlement and transactional dead-letter auditing.
+  3. ***Chosen* — Spring Batch 6.0.6 (`ariel-batch-processor`) with Virtual Thread Partitions & `KeysetStagingItemReader`**:
+- **Reason for Choice**:
+  - **$O(1)$ Keyset Seek (`WHERE item_seq > :lastSeenSeq`)** keeps page #10,000 as fast (`<1ms`) as page #1, sustaining **`22,300+ records/sec`** across 8 Virtual Thread partitions.
+  - **`ExecutionContext` Checkpointing** persists `lastSeenSeq` per partition after each committed chunk so interrupted runs resume at the exact cursor.
+  - **`PROPAGATION_REQUIRES_NEW` Skip Listener** persists corrupt items to `batch_dead_letters` and `ariel.batch.dlq` even when the chunk transaction rolls back.
+
+---
+
+*[← 04 — Extending, Maintaining & SRE Playbook](04-extending-and-maintaining-guide.md) • [README Home](../../README.md) • [06 — Complete Testing, Load & Chaos Guide →](06-performance-load-and-chaos-testing.md)*

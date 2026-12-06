@@ -110,3 +110,7 @@ curl -s http://localhost:8086/api/v1/batch/settlements/2026-12-06 | jq .
 # Run the 50,000-record 8-partition Virtual Thread batch benchmark:
 ./gradlew :tests:ariel-load-and-chaos-tests:test --tests "*HighVolumeBatchProcessingBenchmarkTest" --rerun-tasks
 ```
+
+---
+
+*[← 06 — Complete Testing, Load & Chaos Guide](06-performance-load-and-chaos-testing.md) • [README Home](../../README.md) • [Architecture Deep-Dive →](../architecture/architecture-deep-dive.md)*

@@ -114,17 +114,30 @@ This guide walks through the key technical patterns used in the codebase, explai
   - [`DownstreamClientsConfig.java`](../../services/ariel-edge-gateway/src/main/java/io/ariel/gateway/client/DownstreamClientsConfig.java)
 * **Why**: Instead of writing boilerplate `RestTemplate` or `RestClient` URI-building code, we define a pure Java interface annotated with `@HttpExchange` and `@PostExchange`. Spring Boot 4.1.2 generates the proxy client backed by `RestClient` running on Virtual Threads, automatically injecting our `X-Correlation-Id`, `X-Tenant-Id`, and `Idempotency-Key` headers via `ArielObservabilityAutoConfiguration`.
 
-### 2.2 Two-Tier Near-Cache (`L1 Caffeine + L2 Redis`) with Stampede Protection
-* **Where to see it**: [`TwoTierNearCache.java`](../../libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java)
+### 2.2 Two-Tier Near-Cache (`L1 Caffeine + L2 Redis`) with Stampede Protection & Pub/Sub Coherence
+* **Where to see it**:
+  - [`TwoTierNearCache.java`](../../libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java)
+  - [`NearCacheInvalidationSubscriber.java`](../../libs/ariel-cache-starter/src/main/java/io/ariel/cache/NearCacheInvalidationSubscriber.java)
 * **How It Works**:
   1. **L1 Hit (`<100µs`)**: Checks pod-local Caffeine memory first. Zero network I/O, zero JSON deserialization overhead.
   2. **Single-Flight Stampede Protection**: If a hot key expires while 500 concurrent requests arrive on the same pod, `inFlightLoads.computeIfAbsent(key, ...)` ensures **only 1 Virtual Thread** queries L2 Redis / the database, while the other 499 threads share the same `CompletableFuture` result.
-  3. **Cluster-Wide Invalidation**: When data changes, `invalidateClusterWide(key)` deletes the key in Redis and publishes to `ariel:cache:invalidation` so all other pods evict their local L1 copy.
+  3. **Cluster-Wide Pub/Sub Invalidation**: When data changes, `invalidateClusterWide(key)` deletes the key in Redis and publishes to `ariel:cache:invalidation`, triggering `NearCacheInvalidationSubscriber` on every sibling pod to evict its local L1 entry immediately.
 
-### 2.3 Transactional Outbox Pattern (`Propagation.MANDATORY`)
+### 2.3 `SKIP LOCKED` Transactional Outbox Pattern (`Propagation.MANDATORY` + Broker Acks)
 * **Where to see it**:
   - [`TransactionalOutboxPublisher.java`](../../libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)
+  - [`OutboxEventRepository.java`](../../libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxEventRepository.java)
   - [`OutboxRelayWorker.java`](../../libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxRelayWorker.java)
   - [`LedgerCommandService.java`](../../services/ariel-ledger-service/src/main/java/io/ariel/ledger/service/LedgerCommandService.java)
 * **Why**: If a service saves to PostgreSQL and then calls `kafkaTemplate.send()`, and the pod crashes in between, the database and Kafka become permanently inconsistent (the "Dual-Write Bug").
-* **How Ariel Solves It**: `TransactionalOutboxPublisher.stageEvent(...)` is annotated with `@Transactional(propagation = Propagation.MANDATORY)`. It writes the event into the PostgreSQL `outbox_events` table as part of the **exact same ACID commit** as `account_balances` and `ledger_entries`. `OutboxRelayWorker` then polls unpublished rows and sends them to Kafka with `acks=all`.
+* **How Ariel Solves It**: `TransactionalOutboxPublisher.stageEvent(...)` is annotated with `@Transactional(propagation = Propagation.MANDATORY)`. It writes the event into the PostgreSQL `outbox_events` table as part of the **exact same ACID commit** as `account_balances` and `ledger_entries`. `OutboxRelayWorker` then claims non-competing batches via `FOR UPDATE SKIP LOCKED` (`PESSIMISTIC_WRITE` + `timeout = -2`) and awaits `sendFuture.get(...)` Kafka broker ISR acknowledgment (`acks=all`) before marking rows published.
+
+### 2.4 Micrometer-Bound Resilience4j Registries (`ArielResilienceProperties`)
+* **Where to see it**:
+  - [`ArielResilienceProperties.java`](../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielResilienceProperties.java)
+  - [`ArielObservabilityAutoConfiguration.java`](../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielObservabilityAutoConfiguration.java)
+* **How It Works**: Externalizes `CircuitBreaker` failure/slow-call thresholds and `SemaphoreBulkhead` concurrency limits as an immutable `@ConfigurationProperties` Java 25 `record`, automatically exporting `resilience4j.circuitbreaker.*` and `resilience4j.bulkhead.*` gauges to Prometheus and Grafana.
+
+---
+
+*[← 02 — Business Domain & Scenarios](02-business-domain-and-scenarios.md) • [README Home](../../README.md) • [04 — Extending, Maintaining & SRE Playbook →](04-extending-and-maintaining-guide.md)*

@@ -14,8 +14,8 @@ This file serves as the root rulebook and architectural compass for all AI codin
   - Use **Scoped Values** (`ScopedValue<RequestContext>`) instead of `ThreadLocal` for propagating correlation, tenant, and idempotency contexts across virtual threads.
   - Use **Records**, **Sealed Classes/Interfaces**, **Exhaustive Pattern Matching for `switch`**, **Unnamed Variables (`_`)**, and **Stream Gatherers** (`Gatherers.windowFixed`).
   - JVM Runtime flags: **Generational ZGC** (`-XX:+UseZGC` — generational by default in Java 25) for sub-millisecond GC pauses under heavy heap pressure.
-- **Framework**: **Spring Boot v4.1.2** (Jakarta EE 11, Spring Framework 7.0, Jackson 3 `tools.jackson.databind.json.JsonMapper`)
-  - Modular starters (`spring-boot-starter-webmvc`, `spring-boot-starter-restclient`, `spring-boot-starter-flyway`, `spring-boot-starter-opentelemetry`).
+- **Framework**: **Spring Boot v4.1.2** & **Spring Batch v6.0.6** (Jakarta EE 11, Spring Framework 7.0, Jackson 3 `tools.jackson.databind.json.JsonMapper`)
+  - Modular starters (`spring-boot-starter-webmvc`, `spring-boot-starter-restclient`, `spring-boot-starter-flyway`, `spring-boot-starter-batch-jdbc`, `spring-boot-starter-opentelemetry`).
   - Declarative HTTP Interfaces (`@HttpExchange`), `RestClient`, and `ClientHttpRequestInitializer` context propagation.
   - Standardized **ProblemDetails (RFC 9457)** via `GlobalProblemDetailExceptionHandler`.
 - **Build Tool**: **Gradle 9.5 (Groovy DSL — `build.gradle` / `settings.gradle`)**
@@ -30,16 +30,17 @@ This file serves as the root rulebook and architectural compass for all AI codin
    - Stateless compute pods deployed across multiple Availability Zones (Multi-AZ).
    - Graceful shutdown (`server.shutdown=graceful`) with Kubernetes readiness/liveness/startup probes.
    - Zero-downtime schema migrations (Flyway expand-and-contract pattern).
-2. **High Performance & Ultra-Low Latency (<15ms P99 Fast Path — Benchmarked at ~23,000 RPS / ~13.6ms P99)**:
-   - Two-tier near-caching: **L1 In-Memory (Caffeine, `<100µs`)** + **L2 Distributed (Redis 8 / Valkey, `<1ms`)** with single-flight `CompletableFuture` stampede protection and Redis Pub/Sub invalidation (`TwoTierNearCache`).
+2. **High Performance & Ultra-Low Latency (<15ms P99 Fast Path — Benchmarked at ~21,000–23,500 RPS / ~13.6ms P99)**:
+   - Two-tier near-caching: **L1 In-Memory (Caffeine, `<100µs`)** + **L2 Distributed (Redis 8 / Valkey, `<1ms`)** with single-flight `CompletableFuture` stampede protection and Redis Pub/Sub cluster invalidation (`TwoTierNearCache`, `NearCacheInvalidationSubscriber`).
 3. **Durability & Resilience to Failures**:
-   - **Transactional Outbox Pattern (`Propagation.MANDATORY`) + Scheduled Relay** (`TransactionalOutboxPublisher`, `OutboxRelayWorker`) to guarantee atomic DB state updates and Kafka event publishing (zero dual-write bugs).
+   - **Transactional Outbox Pattern (`Propagation.MANDATORY` + `FOR UPDATE SKIP LOCKED`) + Verified Relay** (`TransactionalOutboxPublisher`, `OutboxRelayWorker`) awaiting Kafka broker ISR acknowledgments (`acks=all`) for zero dual-write bugs.
    - **Idempotency Keys** enforced at the Ingestion layer via atomic Redis Lua locks (`RedisIdempotencyService`).
-   - **Resilience4j** `CircuitBreaker`, `SemaphoreBulkhead` (tuned for Virtual Threads), and `StructuredTaskScope` deadline cancellation on remote calls.
-   - **Dead Letter Queues (`ariel.dlq`)** for poison-pill isolation in `ValidatedTransactionStreamProcessor`.
-4. **Elastic Horizontal Scaling & Massive Data Handling**:
-   - **Kubernetes HPA + KEDA** scaling API pods (`3 -> 100+`) on RPS/CPU and stream worker pods (`3 -> 64`) on **Kafka Consumer Lag**.
-   - **Polyglot Persistence**: PostgreSQL 17 (ACID ledger & outbox), Redis 8 (L2 cache, velocity counters, Lua token buckets), ScyllaDB (time-series telemetry), ClickHouse (real-time OLAP), and Apache Iceberg (cold lakehouse).
+   - **Micrometer-Bound Resilience4j** (`ArielResilienceProperties`) configuring `CircuitBreaker` and `SemaphoreBulkhead` (tuned for Virtual Threads), plus `StructuredTaskScope` deadline cancellation on remote calls.
+   - **Dead Letter Queues (`ariel.dlq` & `ariel.batch.dlq`)** for poison-pill isolation in `ValidatedTransactionStreamProcessor` and `BatchDeadLetterSkipListener` (`PROPAGATION_REQUIRES_NEW`).
+4. **Elastic Horizontal Scaling, Partitioned Batch & Massive Data Handling**:
+   - **Kubernetes HPA + CronJob + KEDA** scaling API pods (`3 -> 100+`) on RPS/CPU and stream/batch worker pods (`3 -> 64`) on **Kafka Consumer Lag**, packaged with Java 25 AppCDS (`deploy/docker/Dockerfile.java25-cds`).
+   - **Partitioned Batch Engine (`ariel-batch-processor`, ~22,300+ records/sec)**: Spring Batch 6 on Virtual Thread partitions with $O(1)$ Keyset Seek pagination (`KeysetStagingItemReader`) and parallel EOD settlement reconciliation.
+   - **Polyglot Persistence**: PostgreSQL 17 (ACID ledger, outbox & batch), Redis 8 (L2 cache, velocity counters, Lua token buckets, Pub/Sub), ScyllaDB (`UNLOGGED BATCH` CQL telemetry), ClickHouse (`JSONEachRow` `MergeTree` OLAP), and Apache Iceberg (cold lakehouse).
 
 ---
 
@@ -75,3 +76,5 @@ Before executing architectural, implementation, or testing tasks, consult the sp
   - [07-high-performance-batch-processing.md](docs/developer-guide/07-high-performance-batch-processing.md)
   - [architecture-deep-dive.md](docs/architecture/architecture-deep-dive.md)
   - [implementation_plan.md](docs/implementation_plan.md)
+- **Open-Source Governance & CI/CD**:
+  - [CONTRIBUTING.md](CONTRIBUTING.md) • [SECURITY.md](SECURITY.md) • [CHANGELOG.md](CHANGELOG.md) • [ci.yml](.github/workflows/ci.yml)

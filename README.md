@@ -2,187 +2,205 @@
 
 # Project Ariel
 
-### Cloud-Native Real-Time Financial Transaction, Risk Intelligence & Petabyte Telemetry Platform
+### Cloud-Native Real-Time Financial Transaction, Risk Intelligence, High-Speed Batch & Petabyte Telemetry Platform
 
-[![Java 25](https://img.shields.io/badge/Java-25%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/25/)
-[![Spring Boot 4.1.2](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Gradle 9.5](https://img.shields.io/badge/Gradle-9.5%20Groovy-02303A?style=for-the-badge&logo=gradle&logoColor=white)](https://gradle.org/)
-[![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft%203.9-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
-[![Redis 8 & Caffeine](https://img.shields.io/badge/Cache-Caffeine%20L1%20%2B%20Redis%208%20L2-DC382D?style=for-the-badge&logo=redis&logoColor=white)](libs/ariel-cache-starter)
-[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17%20ACID%20%2B%20Outbox-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](services/ariel-ledger-service)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+[![CI Build & Benchmarks](https://github.com/linhtch90/ariel-system/actions/workflows/ci.yml/badge.svg)](https://github.com/linhtch90/ariel-system/actions/workflows/ci.yml)
+[![Java 25 LTS](https://img.shields.io/badge/Java-25%20LTS-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/25/)
+[![Spring Boot 4.1.2](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Spring Batch 6.0.6](https://img.shields.io/badge/Spring%20Batch-6.0.6-6DB33F?logo=spring&logoColor=white)](services/ariel-batch-processor)
+[![Gradle 9.5](https://img.shields.io/badge/Gradle-9.5%20Groovy-02303A?logo=gradle&logoColor=white)](https://gradle.org/)
+[![Apache Kafka 3.9](https://img.shields.io/badge/Kafka-KRaft%203.9-231F20?logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2563EB.svg)](LICENSE)
 
-[**Business Context**](#1-what-is-this-system-about-business--engineering-context) •
-[**Architecture Diagrams**](#2-system-architecture-diagrams-plantuml) •
-[**Microservices & Libraries**](#3-microservices--shared-platform-libraries) •
-[**Streaming vs. Batch**](#4-why-data-streaming-instead-of-batch-processing) •
-[**Tech Choices (ADRs)**](#5-why-we-chose-this-stack-summary-of-adrs) •
-[**Quick Start**](#6-getting-started-build-test--run-in-5-minutes) •
-[**Developer Guides**](#7-developer--business-documentation-hub-junior-to-senior-path)
+[**Overview**](#1-what-is-project-ariel) •
+[**Benchmarks**](#2-verified-performance--chaos-benchmarks) •
+[**Architecture**](#3-system-architecture-diagrams) •
+[**Modules & APIs**](#4-monorepo-modules--rest-api-reference) •
+[**Streaming vs. Batch**](#5-hybrid-data-architecture-streaming--micro-batching--partitioned-batch) •
+[**Quick Start**](#6-quick-start-build-run--observe-in-5-minutes) •
+[**Docs Hub**](#7-developer--architecture-documentation-hub) •
+[**Contributing**](CONTRIBUTING.md)
 
 </div>
 
 ---
 
-## At-a-Glance Engineering Highlights
+## At-a-Glance Engineering Matrix
 
-**Project Ariel** is a production-grade reference cloud-native distributed system built on **Java 25**, **Spring Boot v4.1.2**, and **Gradle 9.5 (Groovy DSL)**. It demonstrates how modern Java concurrency and cloud-native patterns work together to achieve extreme throughput, sub-15ms latency, and zero data loss:
+**Project Ariel** is a production-grade open-source reference architecture built on **Java 25 LTS**, **Spring Boot v4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5 (Groovy DSL)**. It demonstrates how modern JVM concurrency primitives and cloud-native distributed systems patterns combine to deliver **sub-15ms P99 latency**, **20,000+ RPS throughput**, and **zero data loss (`RPO = 0`)**:
 
-| Cloud-Native Pillar | Target SLO / Metric | Architectural Pattern | Codebase Implementation |
+| Cloud-Native Pillar | Verified Target / Metric | Core Architectural Pattern | Reference Implementation |
 | :--- | :--- | :--- | :--- |
-| **Ultra-Low Latency** | **`< 15ms` P99** (Fast Path)<br>**`< 2ms` P99** (Replay) | **Two-Tier Near-Cache** (`L1 Caffeine <100µs` + `L2 Redis 8 <1ms`) + Single-Flight Stampede Coalescing + Redis Pub/Sub Cluster Invalidation | [`TwoTierNearCache.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java)<br>[`NearCacheInvalidationSubscriber.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/NearCacheInvalidationSubscriber.java) |
-| **Parallel Concurrency** | **`< 5ms` Risk Decision** | **Java 25 Virtual Threads**, **`StructuredTaskScope`** (parallel fan-out with deadline cancellation), and **`ScopedValue`** context propagation | [`ParallelRiskEvaluationService.java`](services/ariel-risk-engine/src/main/java/io/ariel/risk/service/ParallelRiskEvaluationService.java)<br>[`RequestContextHolder.java`](libs/ariel-common-domain/src/main/java/io/ariel/common/context/RequestContextHolder.java) |
-| **Zero Double-Charge** | **100% Idempotent** | Atomic **Redis Lua `SET NX PX` Idempotency Barrier** at the Ingestion edge with 24-hour receipt caching | [`RedisIdempotencyService.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/RedisIdempotencyService.java) |
-| **Zero Data Loss (`RPO=0`)** | **Zero Dual-Write Bugs** | **Transactional Outbox Pattern** (`Propagation.MANDATORY` + `FOR UPDATE SKIP LOCKED`) + `@Version` Optimistic Locking + Verified Kafka `acks=all` Relay | [`TransactionalOutboxPublisher.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)<br>[`OutboxRelayWorker.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxRelayWorker.java) |
-| **Massive Data Streaming** | **Millions of Events/sec** | **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)** micro-batching + real **ClickHouse `JSONEachRow` `MergeTree`** & **ScyllaDB `UNLOGGED BATCH` CQL** sinks + **`ariel.dlq`** isolation | [`ValidatedTransactionStreamProcessor.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java)<br>[`ClickHouseHttpSinkClient.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/sink/ClickHouseHttpSinkClient.java) |
-| **High-Speed Batch Engine** | **`~18,750+` records/sec**<br>(8 VT Partitions) | **Spring Batch 6 + Java 25 Virtual Thread Partitions** + **$O(1)$ Keyset Seek Pagination** (`ExecutionContext` checkpoints) + EOD Settlement & `REQUIRES_NEW` **`ariel.batch.dlq`** quarantine | [`ArielBatchJobsConfig.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/ArielBatchJobsConfig.java)<br>[`KeysetStagingItemReader.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/KeysetStagingItemReader.java) |
-| **Fault Resilience & Scale** | **`99.99%+` Availability**<br>**`3 -> 100+` Pods** | Micrometer-bound **Resilience4j** (`ArielResilienceProperties`, `SemaphoreBulkhead`, `CircuitBreaker`), **Redis Lua Token-Bucket Rate Limiter**, **Kubernetes HPA + KEDA** | [`ArielObservabilityAutoConfiguration.java`](libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielObservabilityAutoConfiguration.java)<br>[`RedisTokenBucketRateLimiter.java`](services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java) |
+| **Ultra-Low Latency** | **`< 15ms` P99** (Fast Path)<br>**`< 2ms` P99** (Replay) | **Two-Tier Near-Cache** (`L1 Caffeine <100µs` + `L2 Redis 8 <1ms`) + Single-Flight Coalescing + Redis Pub/Sub L1 Invalidation | [`TwoTierNearCache.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/TwoTierNearCache.java)<br>[`NearCacheInvalidationSubscriber.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/NearCacheInvalidationSubscriber.java) |
+| **Structured Concurrency** | **`< 5ms` Risk Decision** | **Java 25 Virtual Threads**, **`StructuredTaskScope.open(...)`** (parallel fan-out with deadline cancellation), and **`ScopedValue`** context inheritance | [`ParallelRiskEvaluationService.java`](services/ariel-risk-engine/src/main/java/io/ariel/risk/service/ParallelRiskEvaluationService.java)<br>[`RequestContextHolder.java`](libs/ariel-common-domain/src/main/java/io/ariel/common/context/RequestContextHolder.java) |
+| **Zero Double-Charge** | **100% Idempotent** | Atomic **Redis Lua `SET NX PX` Idempotency Barrier** at the Ingestion edge with 24-hour receipt replay | [`RedisIdempotencyService.java`](libs/ariel-cache-starter/src/main/java/io/ariel/cache/RedisIdempotencyService.java) |
+| **Zero Data Loss (`RPO=0`)** | **Zero Dual-Write Bugs** | **Transactional Outbox** (`Propagation.MANDATORY` + `FOR UPDATE SKIP LOCKED`) + `@Version` Optimistic Locking + Verified Kafka `acks=all` Relay | [`TransactionalOutboxPublisher.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/TransactionalOutboxPublisher.java)<br>[`OutboxRelayWorker.java`](libs/ariel-outbox-starter/src/main/java/io/ariel/outbox/OutboxRelayWorker.java) |
+| **Polyglot Event Streaming** | **Millions of Events/sec** | **Java 25 Stream Gatherers (`Gatherers.windowFixed(100)`)** + **ClickHouse `JSONEachRow` `MergeTree`** & **ScyllaDB `UNLOGGED BATCH` CQL** + **`ariel.dlq`** | [`ValidatedTransactionStreamProcessor.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java)<br>[`ClickHouseHttpSinkClient.java`](services/ariel-stream-processor/src/main/java/io/ariel/stream/sink/ClickHouseHttpSinkClient.java) |
+| **Partitioned Batch Engine** | **`~22,300+` records/sec**<br>(8 VT Partitions) | **Spring Batch 6 + Virtual Thread Partitions** + **$O(1)$ Keyset Seek Pagination** (`ExecutionContext` checkpoints) + EOD Settlement & `REQUIRES_NEW` **`ariel.batch.dlq`** | [`ArielBatchJobsConfig.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/ArielBatchJobsConfig.java)<br>[`KeysetStagingItemReader.java`](services/ariel-batch-processor/src/main/java/io/ariel/batch/job/KeysetStagingItemReader.java) |
+| **Fault Resilience & Scale** | **`99.99%+` Availability**<br>**`3 -> 100+` Pods** | Micrometer-bound **Resilience4j** (`ArielResilienceProperties`, `SemaphoreBulkhead`, `CircuitBreaker`), **Redis Lua Token Bucket**, **K8s HPA + KEDA + AppCDS** | [`ArielObservabilityAutoConfiguration.java`](libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielObservabilityAutoConfiguration.java)<br>[`RedisTokenBucketRateLimiter.java`](services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java) |
 
 ---
 
-## 1. What Is This System About? (Business & Engineering Context)
+## Table of Contents
 
-**Project Ariel** models the core transaction, fraud/risk decisioning, and real-time analytical engine behind modern fintech and digital commerce platforms (such as **Stripe**, **Adyen**, or **Grab/Uber's payment & risk platform**).
-
-Imagine millions of mobile checkouts, payment terminals, and partner gateways submitting financial transactions and telemetry events every second—including sudden **100x traffic spikes** during flash sales. For every request, the system must solve two competing problems simultaneously:
-
-1. **The Synchronous "Fast Path" (`< 15ms P99`)**:
-   - Authenticate the tenant and enforce **token-bucket rate limits** so a noisy tenant cannot degrade the platform.
-   - Deduplicate network retries via the **`Idempotency-Key` barrier** so a customer tapping "Pay" twice in a subway tunnel is never double-charged.
-   - Evaluate **3 fraud & compliance checks in parallel within `5ms`** (Account Spending Velocity, Tenant Rule Graphs, and Anomaly Heuristics) before any money moves.
-   - If approved, update the account balance, write an immutable accounting ledger entry, and stage an Outbox event in a **single ACID PostgreSQL transaction**.
-2. **The Asynchronous "Big Data & Event Path" (Petabyte Scale)**:
-   - Stream every committed transaction through **Apache Kafka (KRaft)** into purpose-built analytical stores (**ScyllaDB** for high-velocity time-series audit trails, **ClickHouse** for sub-second OLAP queries over billions of rows, and **Apache Iceberg** for cold lakehouse batch/ML)—without ever slowing down live customer checkouts.
+- [1. What Is Project Ariel?](#1-what-is-project-ariel)
+- [2. Verified Performance & Chaos Benchmarks](#2-verified-performance--chaos-benchmarks)
+- [3. System Architecture Diagrams](#3-system-architecture-diagrams)
+- [4. Monorepo Modules & REST API Reference](#4-monorepo-modules--rest-api-reference)
+- [5. Hybrid Data Architecture: Streaming + Micro-Batching + Partitioned Batch](#5-hybrid-data-architecture-streaming--micro-batching--partitioned-batch)
+- [6. Quick Start: Build, Run & Observe in 5 Minutes](#6-quick-start-build-run--observe-in-5-minutes)
+- [7. Developer & Architecture Documentation Hub](#7-developer--architecture-documentation-hub)
+- [8. Repository Structure](#8-repository-structure)
+- [9. Contributing, Security & License](#9-contributing-security--license)
 
 ---
 
-## 2. System Architecture Diagrams (PlantUML)
+## 1. What Is Project Ariel?
 
-All architecture diagrams are maintained as version-controlled PlantUML code in [`docs/architecture/`](docs/architecture/) and compiled to both `.svg` and `.png`:
+**Project Ariel** models the core transaction processing, real-time fraud decisioning, financial settlement, and petabyte-scale analytical engine behind modern fintech and digital commerce platforms (such as **Stripe**, **Adyen**, or **Uber/Grab's payment & risk backbone**).
 
-### 2.1 End-to-End Cloud-Native System Architecture
+At global scale—including sudden **100x flash-sale traffic surges**—the platform solves three competing workloads without compromise:
+
+1. **Synchronous Checkout Fast Path (`< 15ms P99`)**:
+   - Enforces per-tenant **atomic Lua token-bucket rate limits** at the Edge Gateway.
+   - Guarantees **strict idempotency** (`Idempotency-Key`) so mobile retries over flaky networks never double-charge an account.
+   - Executes **3 fraud & compliance checks concurrently in `< 5ms`** (Account Velocity, Tenant Rule Graphs, and Anomaly Heuristics) via Java 25 `StructuredTaskScope` before touching any balance.
+   - Commits the balance update (`@Version`), immutable ledger entry, and `OutboxEventEntity` in a **single PostgreSQL 17 ACID transaction**.
+2. **Asynchronous Real-Time Event Streaming (Sub-Second Freshness)**:
+   - Streams committed ledger events via `FOR UPDATE SKIP LOCKED` Outbox Relay (`acks=all`) into **Apache Kafka (KRaft)**, micro-batches them via Java 25 `Gatherers.windowFixed(100)`, and fans out parallel bulk writes to **ScyllaDB**, **ClickHouse**, and **Redis Pub/Sub**.
+3. **High-Throughput Partitioned Batch & Cutoff Settlement (`22,000+ records/sec`)**:
+   - Processes multi-million-row partner payout files, deterministic `00:15 UTC` End-of-Day (EOD) tenant settlement reconciliations, and outbox archival via **Spring Batch 6** on Virtual Thread partitions using $O(1)$ Keyset Seek pagination.
+
+---
+
+## 2. Verified Performance & Chaos Benchmarks
+
+Every benchmark and chaos experiment is codified as an automated JUnit 5 suite in [`tests:ariel-load-and-chaos-tests`](tests/ariel-load-and-chaos-tests) and runs automatically in CI:
+
+| Benchmark / Chaos Suite | Workload Profile | Measured Result (OpenJDK 25 + ZGC) | Reproduce Locally |
+| :--- | :--- | :--- | :--- |
+| **[`HighLoadLatencyBenchmarkTest`](tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/HighLoadLatencyBenchmarkTest.java)** | `10,000` concurrent transactions across `64` Virtual Thread VUs through Rate Limiter $\rightarrow$ Idempotency $\rightarrow$ 3-way Risk $\rightarrow$ Ledger | **`21,186 – 23,500+ req/sec`**<br>`P50: ~0.6ms` • `P95: ~7.8ms` • `P99: ~13.6ms` | `./gradlew :tests:ariel-load-and-chaos-tests:test --tests "*HighLoadLatencyBenchmarkTest" --rerun-tasks` |
+| **[`HighVolumeBatchProcessingBenchmarkTest`](tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/HighVolumeBatchProcessingBenchmarkTest.java)** | `50,000` valid items + `20` poison pills across `8` Virtual Thread partitions + 5-tenant EOD settlement reconciliation | **`22,311 records/sec`** (`2.24s` total)<br>EOD Reconciliation: **`139ms`** (`100%` DLQ isolation) | `./gradlew :tests:ariel-load-and-chaos-tests:test --tests "*HighVolumeBatchProcessingBenchmarkTest" --rerun-tasks` |
+| **[`SystemLimitsAndBackpressureTest`](tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/SystemLimitsAndBackpressureTest.java)** | Multi-tenant noisy-neighbor flood + downstream `SemaphoreBulkhead` concurrency saturation | **`0%` VIP packet loss** during noisy tenant `HTTP 429` throttling; instant bulkhead load shedding | `./gradlew :tests:ariel-load-and-chaos-tests:test --tests "*SystemLimitsAndBackpressureTest" --rerun-tasks` |
+| **[`ChaosFaultInjectionResilienceTest`](tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/ChaosFaultInjectionResilienceTest.java)** | (1) Risk Engine outage, (2) `400ms` dependency hang vs `25ms` deadline, (3) Total Redis blackout, (4) `5,000`-event poison-pill flood | CircuitBreaker trips `OPEN`; `StructuredTaskScope` cancels hang in `~28ms`; zero-downtime L1 fallback; `25/25` poison pills isolated to `ariel.dlq` | `./gradlew :tests:ariel-load-and-chaos-tests:test --tests "*ChaosFaultInjectionResilienceTest" --rerun-tasks` |
+
+---
+
+## 3. System Architecture Diagrams
+
+All diagrams are maintained as version-controlled PlantUML source in [`docs/architecture/`](docs/architecture/) alongside rendered `.svg` and `.png` artifacts:
+
+### 3.1 Cloud-Native 6-Tier System Architecture
 > *Source: [`system-architecture.puml`](docs/architecture/system-architecture.puml) | Rendered: [`SVG`](docs/architecture/system-architecture.svg) • [`PNG`](docs/architecture/system-architecture.png)*
 
-![System Architecture](docs/architecture/system-architecture.svg)
+![Project Ariel System Architecture](docs/architecture/system-architecture.svg)
 
 ---
 
-### 2.2 Low-Latency Fast Path & Durable Event Streaming Sequence
+### 3.2 End-to-End Fast Path (`<15ms P99`), Durable Streaming & Partitioned Batch Sequence
 > *Source: [`data-flow-sequence.puml`](docs/architecture/data-flow-sequence.puml) | Rendered: [`SVG`](docs/architecture/data-flow-sequence.svg) • [`PNG`](docs/architecture/data-flow-sequence.png)*
 
-![Data Flow Sequence](docs/architecture/data-flow-sequence.svg)
+![Project Ariel Data Flow Sequence](docs/architecture/data-flow-sequence.svg)
 
 ---
 
-### 2.3 Elastic Horizontal Scaling (HPA + KEDA), Resilience4j & HA Topology
+### 3.3 Elastic Horizontal Scaling (HPA + KEDA), Resilience4j & Multi-AZ HA Topology
 > *Source: [`scaling-resilience-topology.puml`](docs/architecture/scaling-resilience-topology.puml) | Rendered: [`SVG`](docs/architecture/scaling-resilience-topology.svg) • [`PNG`](docs/architecture/scaling-resilience-topology.png)*
 
-![Scaling & Resilience Topology](docs/architecture/scaling-resilience-topology.svg)
+![Project Ariel Scaling & Resilience Topology](docs/architecture/scaling-resilience-topology.svg)
 
 ---
 
-## 3. Microservices & Shared Platform Libraries
+## 4. Monorepo Modules & REST API Reference
 
-### 3.1 The 7 Cloud-Native Microservices (`services/*`)
+### 4.1 The 7 Cloud-Native Microservices (`services/*`)
 
-| Microservice | Port | Business Role | Key Technical Responsibilities |
+| Microservice | Port | Domain Role | Key Technical Highlights |
 | :--- | :---: | :--- | :--- |
-| **[`ariel-edge-gateway`](services/ariel-edge-gateway)** | `8080` | **Front Door & Traffic Shield** | Enforces per-tenant **atomic Redis Lua token-bucket rate limiting** (`X-RateLimit-Remaining`, `HTTP 429`) and routes traffic via Resilience4j circuit-broken `@HttpExchange` clients. |
-| **[`ariel-ingestion-service`](services/ariel-ingestion-service)** | `8081` | **Frontline Command Coordinator** | Enforces **Idempotency-Key deduplication** (`<1ms` via L1/L2 cache), orchestrates `Risk Engine -> Ledger` over **Java 25 Virtual Threads**, and uses exhaustive pattern matching over `sealed interface RiskDecision`. |
-| **[`ariel-risk-engine`](services/ariel-risk-engine)** | `8082` | **Instant Fraud & Rule Judge** | Uses **Java 25 `StructuredTaskScope`** to execute 3 checks concurrently in `<5ms`: (1) Redis spending velocity, (2) Caffeine L1 tenant rules, and (3) anomaly heuristics. Returns `Approved`, `ManualReviewRequired`, or `Rejected`. |
-| **[`ariel-ledger-service`](services/ariel-ledger-service)** | `8083` | **ACID System of Record** | Updates `account_balances` (`@Version` optimistic locking), records immutable `ledger_entries` in **PostgreSQL 17** (Flyway-managed), and stages `OutboxEventEntity` records atomically in the same ACID transaction. |
-| **[`ariel-stream-processor`](services/ariel-stream-processor)** | `8084` | **Big Data Pipeline Worker** | Consumes from **Apache Kafka**, partitions batches via **Java 25 `Stream.gather(Gatherers.windowFixed(100))`**, fans out parallel bulk writes to **ScyllaDB**, **ClickHouse**, and **Redis**, and isolates poison pills into **`ariel.dlq`**. |
-| **[`ariel-query-service`](services/ariel-query-service)** | `8085` | **CQRS Read & Analytics API** | Serves sub-second merchant revenue summaries, risk KPIs, and telemetry projections from ClickHouse, ScyllaDB, and the Two-Tier Near-Cache—completely isolated from the write database. |
-| **[`ariel-batch-processor`](services/ariel-batch-processor)** | `8086` | **High-Speed Batch & Settlement Engine** | Runs **Spring Batch 6** partitioned jobs on **Java 25 Virtual Threads** (`bulkTransactionIngestionJob`, `dailySettlementReconciliationJob`, `outboxHousekeepingJob`) with **$O(1)$ Keyset Seek Pagination**, checkpointed restarts, and **`ariel.batch.dlq`** quarantine. |
+| **[`ariel-edge-gateway`](services/ariel-edge-gateway)** | `8080` | **Perimeter Gateway & Traffic Shield** | Per-tenant **atomic Redis Lua token-bucket rate limiter** (`X-RateLimit-Remaining`, `HTTP 429`), `ScopedValue` correlation binding, and Micrometer-monitored circuit-broken `@HttpExchange` routing. |
+| **[`ariel-ingestion-service`](services/ariel-ingestion-service)** | `8081` | **Fast-Path Command Coordinator** | Enforces **`Idempotency-Key` deduplication** (`<1ms`), orchestrates `Risk Engine -> Ledger` over **Java 25 Virtual Threads**, and uses exhaustive pattern matching over `sealed interface RiskDecision`. |
+| **[`ariel-risk-engine`](services/ariel-risk-engine)** | `8082` | **Sub-5ms Fraud & Rule Engine** | Uses **Java 25 `StructuredTaskScope.open(...)`** to run 3 parallel checks (`Redis velocity`, `Caffeine L1 rules`, `anomaly heuristics`) with automatic deadline cancellation. |
+| **[`ariel-ledger-service`](services/ariel-ledger-service)** | `8083` | **ACID Financial System of Record** | Updates `account_balances` (`@Version` optimistic locking), appends immutable `ledger_entries` in **PostgreSQL 17** (Flyway), and relays `SKIP LOCKED` Outbox events with verified Kafka `acks=all`. |
+| **[`ariel-stream-processor`](services/ariel-stream-processor)** | `8084` | **Polyglot Stream Router** | Consumes from **Apache Kafka**, windows batches via **`Stream.gather(Gatherers.windowFixed(100))`**, writes in parallel to **ClickHouse** (`JSONEachRow`) & **ScyllaDB** (`UNLOGGED BATCH`), broadcasts Redis Pub/Sub invalidations, and quarantines poison pills to **`ariel.dlq`**. |
+| **[`ariel-query-service`](services/ariel-query-service)** | `8085` | **CQRS Analytics & Telemetry API** | Serves sub-second tenant revenue/risk KPIs from **ClickHouse `MergeTree`** and daily time-series partitions from **ScyllaDB**, fronted by `TwoTierNearCache`. |
+| **[`ariel-batch-processor`](services/ariel-batch-processor)** | `8086` | **Partitioned Batch & Settlement Engine** | Executes **Spring Batch 6** jobs across **Java 25 Virtual Thread Partitions** with **$O(1)$ Keyset Seek Pagination**, `ExecutionContext` checkpoints, EOD reconciliation, and `REQUIRES_NEW` **`ariel.batch.dlq`** isolation. |
 
-### 3.2 The 4 Shared Platform Libraries (`libs/*`)
+### 4.2 The 4 Shared Platform Starters (`libs/*`) & Verification Suite (`tests/*`)
 
-| Library Module | Purpose |
+| Module | Responsibility |
 | :--- | :--- |
-| **[`libs:ariel-common-domain`](libs/ariel-common-domain)** | Pure Java 25 `record` DTOs (`TransactionCommand`, `TransactionReceipt`, `ValidatedTransactionEvent`), `sealed interface RiskDecision`, `ScopedValue<RequestContext>`, and domain exceptions. |
-| **[`libs:ariel-observability-starter`](libs/ariel-observability-starter)** | Auto-configured Spring Boot starter that binds `X-Correlation-Id`, `X-Tenant-Id`, and `Idempotency-Key` into Java 25 `ScopedValue`, propagates headers to outbound `RestClient` calls, and formats errors as **RFC 9457 `ProblemDetail`**. |
-| **[`libs:ariel-cache-starter`](libs/ariel-cache-starter)** | Provides `TwoTierNearCache` (**L1 Caffeine** + **L2 Redis 8** + single-flight `CompletableFuture` stampede protection + Redis Pub/Sub invalidation) and `RedisIdempotencyService`. |
-| **[`libs:ariel-outbox-starter`](libs/ariel-outbox-starter)** | Provides `OutboxEventEntity`, `TransactionalOutboxPublisher` (`Propagation.MANDATORY`), and `OutboxRelayWorker` for zero-dual-write Kafka event publishing. |
+| **[`libs:ariel-common-domain`](libs/ariel-common-domain)** | Pure Java 25 `record` contracts (`TransactionCommand`, `TransactionReceipt`, `ValidatedTransactionEvent`, `AnalyticsSummaryDto`, `BatchJobLaunchRequest`), `sealed interface RiskDecision`, and `ScopedValue<RequestContext>`. |
+| **[`libs:ariel-observability-starter`](libs/ariel-observability-starter)** | Auto-configured `ScopedValueCorrelationFilter`, outbound `RestClient` header propagation, RFC 9457 `GlobalProblemDetailExceptionHandler`, and Micrometer-bound `CircuitBreakerRegistry` / `BulkheadRegistry` (`ArielResilienceProperties`). |
+| **[`libs:ariel-cache-starter`](libs/ariel-cache-starter)** | `TwoTierNearCache` (**L1 Caffeine** + **L2 Redis 8** + single-flight stampede protection), `NearCacheInvalidationSubscriber` (Redis Pub/Sub), and atomic Lua `RedisIdempotencyService`. |
+| **[`libs:ariel-outbox-starter`](libs/ariel-outbox-starter)** | `OutboxEventEntity`, `TransactionalOutboxPublisher` (`Propagation.MANDATORY`), and `OutboxRelayWorker` (`FOR UPDATE SKIP LOCKED` + broker ack verification). |
+| **[`tests:ariel-load-and-chaos-tests`](tests/ariel-load-and-chaos-tests)** | `ArielArchitectureGovernanceTest`, 10k-request Virtual Thread benchmark, 50k-record Batch benchmark, bulkhead/rate-limit saturation tests, and 4 Chaos fault-injection experiments. |
+
+### 4.3 Core REST API Quick Reference
+
+| Method & Endpoint | Service | Status Codes | Description |
+| :--- | :--- | :---: | :--- |
+| `POST /api/v1/transactions` | Edge Gateway (`:8080`) $\rightarrow$ Ingestion (`:8081`) | `202` / `200` / `409` / `422` / `429` | Submit a financial transaction (`202` new commit, `200` idempotent replay, `409` duplicate in-flight, `422` risk rejected, `429` rate-limited). |
+| `GET /api/v1/analytics/tenants/{tenantId}/summary` | Edge Gateway (`:8080`) $\rightarrow$ Query (`:8085`) | `200` | Real-time ClickHouse OLAP summary (`totalTransactions`, `totalVolume`, `averageRiskScore`, `p99RiskScore`, `highRiskCount`). |
+| `GET /api/v1/analytics/tenants/{tenantId}/telemetry` | Query Service (`:8085`) | `200` | ScyllaDB daily time-series event trail (`?bucketDay=YYYY-MM-DD&limit=100`). |
+| `POST /api/v1/risk/evaluate` | Risk Engine (`:8082`) | `200` | Internal parallel 3-factor fraud & compliance evaluation (`Approved` / `ManualReviewRequired` / `Rejected`). |
+| `POST /api/v1/ledger/entries` | Ledger Service (`:8083`) | `201` | Internal ACID balance update + immutable ledger entry + mandatory Outbox event staging. |
+| `POST /api/v1/batch/jobs/launch` | Edge Gateway (`:8080`) $\rightarrow$ Batch (`:8086`) | `200` | Launch `bulkTransactionIngestionJob`, `dailySettlementReconciliationJob`, or `outboxHousekeepingJob`. |
+| `GET /api/v1/batch/executions/{executionId}` | Batch Processor (`:8086`) | `200` / `404` | Inspect partitioned Spring Batch job status, read/write/skip counts, and duration. |
+| `GET /api/v1/batch/settlements/{settlementDate}` | Batch Processor (`:8086`) | `200` | Retrieve reconciled End-of-Day (EOD) settlement statements across tenants. |
 
 ---
 
-## 4. Why Data Streaming Instead of Batch Processing?
+## 5. Hybrid Data Architecture: Streaming + Micro-Batching + Partitioned Batch
 
-A critical system design question is: *Why use real-time data streaming (**Apache Kafka + Stream Processor**) instead of traditional **Batch Processing** (running an hourly or nightly ETL job)?*
+Project Ariel demonstrates how **Real-Time Streaming** and **High-Performance Batch Processing** complement each other in modern financial platforms:
 
-1. **Protecting the `<15ms` Fast Write Path**:
-   Every transaction ultimately updates 4 stores: **PostgreSQL** (ledger), **Redis** (velocity counters), **ScyllaDB** (audit/telemetry log), and **ClickHouse** (analytics). Writing to all 4 synchronously during checkout would push latency over `150ms+` and couple checkout availability to analytical databases. Streaming decouples them so checkout commits only to PostgreSQL (`Ledger + Outbox`) in `<15ms`.
-2. **Shock Absorber During 100x Traffic Spikes**:
-   When traffic spikes from `5,000 RPS` to `100,000 RPS`, **Apache Kafka** buffers the burst on disk while **KEDA** autoscales `ariel-stream-processor` pods (`3 -> 64`) based on consumer lag—with **zero dropped events**.
-
-| Dimension | Traditional Batch Processing (Hourly / Nightly ETL) | Real-Time Data Streaming (Apache Kafka + Stream Processor) |
+| Architectural Dimension | Continuous Streaming + Micro-Batching (`ariel-stream-processor`) | Partitioned Spring Batch 6 Engine (`ariel-batch-processor`) |
 | :--- | :--- | :--- |
-| **Fraud & Risk Detection** | **Too Late**: Velocity counters update hours later; attackers drain accounts before the batch job starts. | **Sub-Second (`<100ms`)**: Rolling velocity counters update immediately; fraudulent bursts are blocked on the next request. |
-| **Database Load Pattern** | **Spiky "Batch Storms"**: Massive hourly `SELECT` scans spike PostgreSQL CPU/IO to 100%, slowing down live users. | **Smooth Continuous Flow**: Events trickle continuously via Outbox Relay with negligible database overhead. |
-| **Live Dashboards & Alerts** | **Stale Data**: Dashboards show metrics that are hours old. | **Real-Time Visibility**: ClickHouse and Grafana reflect live revenue and P99 risk scores within `~500ms`. |
-| **Failure Recovery** | **Coarse Reruns**: If a 2-hour batch job fails at 95%, teams must reconcile millions of rows. | **Granular Offsets & DLQ**: Individual malformed events route to `ariel.dlq` while the remaining 99.999% continue uninterrupted. |
-
-> **Hybrid Streaming + Micro-Batching**: Because columnar/wide-column stores (**ClickHouse** & **ScyllaDB**) prefer batch inserts over single-row writes, `ariel-stream-processor` uses **Java 25 `Stream.gather(Gatherers.windowFixed(100))`** to group continuous stream events into 100-event micro-batches—delivering **real-time freshness (`<200ms`)** with **batch-level write throughput**, while archiving cold history to **Apache Iceberg** for true batch ML training.
+| **Primary Use Cases** | Sub-second fraud velocity updates, live ClickHouse dashboards, ScyllaDB audit trails, and L1/L2 cache invalidation. | Multi-million-row partner payout files, deterministic `00:15 UTC` EOD accounting cutoffs, and aged Outbox table pruning. |
+| **Ingestion & Paging Model** | Continuous Kafka KRaft consumer groups + `Stream.gather(Gatherers.windowFixed(100))` in-memory micro-windows. | Bounded staging buckets + **$O(1)$ Keyset Seek Pagination** (`WHERE item_seq > :lastSeenSeq`) with `ExecutionContext` checkpoints. |
+| **Failure & Poison-Pill Recovery** | Partition offset tracking + immediate quarantine to `ariel.dlq`. | Chunk-level rollback + `PROPAGATION_REQUIRES_NEW` audit row in `batch_dead_letters` + `ariel.batch.dlq` + exact-checkpoint job restart. |
+| **Autoscaling Mechanism** | **KEDA** scales pods (`3 -> 64`) on live Kafka consumer lag. | **Kubernetes CronJob** (`00:15 UTC`) + **KEDA** partition scaling across Virtual Threads. |
 
 ---
 
-## 5. Why We Chose This Stack (Summary of ADRs)
-
-For full architectural trade-offs, see **[Guide 05 — System Design, Project Structure & ADRs](docs/developer-guide/05-system-design-architecture-and-adrs.md)**:
-
-| Decision | Chosen Technology | Why Chosen Over Alternatives? |
-| :--- | :--- | :--- |
-| **ADR-001** | **Java 25 Virtual Threads + `StructuredTaskScope` + `ScopedValue`** | Achieves the massive I/O scalability of Reactive WebFlux (`Mono`/`Flux`) while preserving simple imperative code, readable stack traces, and zero-leak context propagation. |
-| **ADR-002** | **Spring Boot 4.1.2 `@HttpExchange` (`RestClient`)** | First-class Spring Framework 7 declarative HTTP client; eliminates third-party OpenFeign dependencies and integrates natively with Virtual Threads and `ClientHttpRequestInitializer`. |
-| **ADR-003** | **Gradle 9.5 (Groovy DSL + `buildSrc` + Version Catalog)** | Centralizes Java 25 toolchain, `--enable-preview`, and `-XX:+UseZGC` flags in `buildSrc`, keeping service `build.gradle` files under 15 lines. |
-| **ADR-004** | **Two-Tier Near-Cache (`Caffeine L1` + `Redis 8 L2`)** | Offloads 90%+ of hot tenant-rule reads to pod-local memory (`<100µs`) while keeping pods coherent via Redis Pub/Sub invalidation and single-flight stampede protection. |
-| **ADR-005** | **Apache Kafka (KRaft Mode)** | Append-only log handles millions of events/sec, supports multi-consumer replay, and pairs with **KEDA** for partition-lag autoscaling (unlike point-to-point RabbitMQ queues). |
-| **ADR-006** | **Transactional Outbox Pattern** | Guarantees atomic PostgreSQL ledger commits and Kafka event emission (`Propagation.MANDATORY`) without slow distributed 2-Phase Commit (2PC/XA) locks. |
-| **ADR-007** | **Polyglot Persistence (`Postgres 17` + `ScyllaDB` + `ClickHouse` + `Iceberg`)** | Uses purpose-built engines: PostgreSQL for ACID locks, ScyllaDB for write-heavy time-series, ClickHouse for billion-row OLAP scans, and Iceberg for cold lakehouse storage. |
-| **ADR-008** | **Dual Autoscaling (`Kubernetes HPA` + `KEDA`)** | Scales stateless API pods on RPS/CPU (`HPA`) while scaling I/O-bound stream worker pods directly on **Kafka Consumer Lag** (`KEDA`). |
-
----
-
-## 6. Getting Started (Build, Test & Run in 5 Minutes)
+## 6. Quick Start: Build, Run & Observe in 5 Minutes
 
 ### 6.1 Prerequisites
-* **Java 25 LTS** (`java -version` $\rightarrow$ OpenJDK 25+)
-* **Docker & Docker Compose** *(Optional for unit/integration tests; used for running the full local polyglot stack)*
+- **Java 25 LTS** (`java -version` $\rightarrow$ OpenJDK / Temurin `25.0.3+`)
+- **Docker & Docker Compose** *(Optional — unit, integration, and benchmark suites run with zero external containers)*
 
-### 6.2 Build & Run All Tests Out-of-the-Box
-All unit and integration tests run out-of-the-box with zero external setup required:
-
+### 6.2 Build & Verify All 12 Modules (Zero Docker Required)
 ```bash
 ./gradlew clean build
 ```
 
-### 6.3 Start Local Infrastructure & Microservices
+### 6.3 Start Full Polyglot + Observability Stack (Docker Compose)
 ```bash
-# 1. Start PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, ClickHouse, OpenTelemetry, Prometheus (:9090), and Grafana (:3000):
+# 1. Start PostgreSQL 17, Valkey/Redis 8, Kafka (KRaft), ScyllaDB, ClickHouse, OTel Collector (:4318), Prometheus (:9090), and Grafana (:3000):
 docker compose up -d
 
 # 2. Boot the microservices (in separate terminals or via your IDE):
 ./gradlew :services:ariel-risk-engine:bootRun
 ./gradlew :services:ariel-ledger-service:bootRun
 ./gradlew :services:ariel-ingestion-service:bootRun
+./gradlew :services:ariel-stream-processor:bootRun
 ./gradlew :services:ariel-query-service:bootRun
 ./gradlew :services:ariel-batch-processor:bootRun
 ./gradlew :services:ariel-edge-gateway:bootRun
 
-# 3. Optional: Build a production Java 25 + ZGC + AppCDS container image:
-# docker build -f deploy/docker/Dockerfile.java25-cds --build-arg SERVICE_NAME=ariel-edge-gateway -t ariel-edge-gateway:latest .
-
-# 4. Run the automated 10,000-request Virtual Thread Load, Limits & Chaos Engineering suite:
-./gradlew :tests:ariel-load-and-chaos-tests:test
-
-# 5. Run the smoke & idempotency verification script (or Grafana k6 autoscaling spike test):
+# 3. Verify end-to-end fast path & idempotent replay:
 ./tests/load-test.sh
-# k6 run tests/k6/ariel-scale-and-chaos.js
 ```
 
-### 6.4 Sample API Request & Response
+- **Prometheus UI**: `http://localhost:9090` (scrapes Micrometer, ZGC, and Resilience4j metrics across `:8080`–`:8086`)
+- **Grafana UI**: `http://localhost:3000` (pre-provisioned Prometheus datasource)
+- **Build Production Java 25 AppCDS Container Image**:
+  ```bash
+  docker build -f deploy/docker/Dockerfile.java25-cds --build-arg SERVICE_NAME=ariel-edge-gateway -t ariel-edge-gateway:latest .
+  ```
 
-**Request (`POST http://localhost:8080/api/v1/transactions`)**:
+### 6.4 Sample Checkout & Idempotent Replay
+
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/transactions \
   -H "Content-Type: application/json" \
@@ -199,7 +217,7 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
   }'
 ```
 
-**Response (`HTTP 202 Accepted` on first call, `HTTP 200 OK` with `"idempotentReplay": true` on retry)**:
+**Response (`HTTP 202 Accepted` on initial commit; `HTTP 200 OK` with `"idempotentReplay": true` in `<1ms` on retry)**:
 ```json
 {
   "transactionId": "c4b1e8f0-9a12-4d3b-8e21-7a91bc0219ab",
@@ -212,52 +230,46 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
   "riskScore": 0.0415,
   "idempotentReplay": false,
   "processingMillis": 6,
-  "processedAt": "2026-11-16T15:30:00.123Z"
+  "processedAt": "2026-12-06T12:00:00.123Z"
 }
 ```
 
 ---
 
-## 7. Developer & Business Documentation Hub (Junior-to-Senior Path)
+## 7. Developer & Architecture Documentation Hub
 
-We maintain a complete documentation suite in [`docs/`](docs/) designed so **Junior Developers**, **Product/Domain Engineers**, and **Senior/Staff Architects** can onboard, understand, maintain, and extend the system effortlessly:
+Our documentation in [`docs/`](docs/) is structured as a progressive **Junior-to-Staff Engineering Path**:
 
-| Guide | Target Audience | What You Will Learn |
+| Document | Audience | Topics Covered |
 | :--- | :--- | :--- |
-| **[01 — Onboarding & Quick-Start Guide](docs/developer-guide/01-onboarding-and-quickstart.md)** | **All Developers (Day 1)** | Toolchain setup, repository map, running `./gradlew clean build`, starting Docker Compose & the 6 microservices, and testing APIs & actuator probes. |
-| **[02 — Business Domain, Invariants & Scenarios](docs/developer-guide/02-business-domain-and-scenarios.md)** | **Junior $\rightarrow$ Senior & Product** | The B2B2C financial & risk business model, domain glossary, the **4 Non-Negotiable Financial Invariants**, and **5 real-world user scenarios** traced line-by-line through the code. |
-| **[03 — Java 25 & Spring Boot 4.1.2 Codebase Tour](docs/developer-guide/03-java25-springboot4-codebase-tour.md)** | **Junior $\rightarrow$ Staff Engineers** | Side-by-side comparisons of legacy Java vs. **Java 25 (`Virtual Threads`, `ScopedValue`, `StructuredTaskScope`, `Gatherers`, `sealed interface`)** and **Spring Boot 4.1.2 (`@HttpExchange`, `TwoTierNearCache`, `TransactionalOutbox`)**. |
-| **[04 — Extending, Maintaining & Troubleshooting Playbook](docs/developer-guide/04-extending-and-maintaining-guide.md)** | **Mid-Level $\rightarrow$ Senior / SRE** | Step-by-step recipes for adding risk checks, endpoints, zero-downtime Flyway migrations, new microservices, and troubleshooting `429`/`409`/`503`/DLQ events in production. |
-| **[05 — System Design, Project Structure, Architecture & ADRs](docs/developer-guide/05-system-design-architecture-and-adrs.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Capacity math (`<15ms` latency budget breakdown), why the monorepo & packages are structured this way, CQRS/Outbox/Near-Cache architecture, and **8 Architecture Decision Records (ADRs)**. |
-| **[06 — Complete Testing Guide: Unit, Integration, Load & Chaos](docs/developer-guide/06-performance-load-and-chaos-testing.md)** | **All Levels & SREs** | The **5-Layer Testing Pyramid**, complete inventory of all test suites across 12 modules, how to run/filter/debug tests, templates for adding new unit & `MockMvc`/JPA integration tests, and running the **10,000-request Virtual Thread & 50,000-record Batch benchmarks**. |
-| **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | How **`ariel-batch-processor`** combines **Spring Batch 6**, **Java 25 Virtual Thread Partitions**, **$O(1)$ Keyset Seek Pagination**, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD tenant settlement reconciliation. |
-| **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Detailed service boundary analysis, hybrid streaming/micro-batch/lakehouse architecture, and polyglot persistence matrix. |
-| **[Implementation Plan](docs/implementation_plan.md)** | **All Engineers** | The 4-phase technical specification and module dependency graph. |
+| **[01 — Onboarding & Quick-Start Guide](docs/developer-guide/01-onboarding-and-quickstart.md)** | **All Engineers (Day 1)** | Toolchain setup, monorepo layout, zero-Docker builds, booting all 7 services, and inspecting Prometheus/Grafana telemetry. |
+| **[02 — Business Domain, Invariants & Scenarios](docs/developer-guide/02-business-domain-and-scenarios.md)** | **Junior $\rightarrow$ Senior & Product** | Multi-tenant B2B2C financial model, ubiquitous glossary, **4 Non-Negotiable Financial Invariants**, and **5 end-to-end scenarios**. |
+| **[03 — Java 25 & Spring Boot 4.1.2 Codebase Tour](docs/developer-guide/03-java25-springboot4-codebase-tour.md)** | **Junior $\rightarrow$ Staff Engineers** | Deep-dive into `Virtual Threads`, `ScopedValue`, `StructuredTaskScope`, `Gatherers`, `sealed` pattern matching, `@HttpExchange`, Pub/Sub Near-Cache, and `SKIP LOCKED` Outbox. |
+| **[04 — Extending, Maintaining & SRE Playbook](docs/developer-guide/04-extending-and-maintaining-guide.md)** | **Mid-Level $\rightarrow$ Senior / SRE** | Step-by-step recipes for adding risk checks, endpoints, zero-downtime Flyway migrations, polyglot toggles, and production `429`/`409`/`503`/DLQ runbooks. |
+| **[05 — System Design, Structure & ADRs](docs/developer-guide/05-system-design-architecture-and-adrs.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Millisecond-by-millisecond `<15ms` latency budget, modular monorepo design, Defense-in-Depth resilience, and **9 Architecture Decision Records (ADRs)**. |
+| **[06 — Complete Testing, Load & Chaos Guide](docs/developer-guide/06-performance-load-and-chaos-testing.md)** | **All Levels & SREs** | The **5-Layer Testing Pyramid**, complete inventory across all 12 modules, test authoring templates, and running Virtual Thread & Chaos benchmarks. |
+| **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Spring Batch 6 + Virtual Thread partitions, $O(1)$ Keyset Seek pagination, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD reconciliation. |
+| **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Service boundary rationale across all 7 microservices, 4-tier hybrid streaming/batch/lakehouse architecture, and polyglot persistence matrix. |
+| **[Technical Specification & Module Graph](docs/implementation_plan.md)** | **All Engineers** | End-to-end module dependency graph, component specifications, and verification blueprint. |
 
 ---
 
-## 8. Repository & AI-Native Project Layout
-
-This repository combines a 12-module Gradle Groovy monorepo (`libs/` + `services/` + `tests/`) with production containerization, observability, CI/CD, and first-class AI coding agent customizations (`.agents/` & [`AGENTS.md`](AGENTS.md)):
+## 8. Repository Structure
 
 ```text
 ariel-system/
-├── AGENTS.md                                              # Root AI Agent Constitution & Architecture Rules
-├── README.md                                              # Project Overview, Business Context & Documentation Hub
-├── LICENSE                                                # MIT License
-├── .github/workflows/ci.yml                               # GitHub Actions Java 25 + Gradle 9.5 CI & Benchmark Pipeline
+├── .github/workflows/ci.yml                               # GitHub Actions CI (Java 25, Gradle 9.5, Node 24 Actions)
+├── AGENTS.md                                              # AI Coding Agent Constitution & Architectural Guardrails
+├── CONTRIBUTING.md / SECURITY.md / CHANGELOG.md / LICENSE # Open-Source Governance, Security Policy & MIT License
 ├── settings.gradle / build.gradle                         # Root Gradle 9.5 Groovy DSL Multi-Project Configuration
-├── gradle/libs.versions.toml                              # Centralized Version Catalog (Spring Boot 4.1.2, Java 25)
-├── buildSrc/                                              # Shared Gradle Groovy Convention Plugins
-│   └── src/main/groovy/
-│       ├── ariel.java25-conventions.gradle                # Java 25 toolchain, --enable-preview, ZGC, JUnit Platform
-│       └── ariel.spring-boot-service.gradle               # Spring Boot 4.1.2 service conventions & actuator setup
-├── libs/                                                  # Shared Platform Libraries
+├── gradle/libs.versions.toml                              # Centralized Version Catalog (Spring Boot 4.1.2, Batch 6.0.6)
+├── buildSrc/                                              # Shared Gradle Groovy Convention Plugins (Java 25 + ZGC)
+├── libs/                                                  # 4 Reusable Platform Starters
 │   ├── ariel-common-domain/                               # Java 25 records, sealed RiskDecision, ScopedValue context
 │   ├── ariel-observability-starter/                       # Correlation filter, RFC 9457 ProblemDetails & Resilience4j Metrics
 │   ├── ariel-cache-starter/                               # L1 Caffeine + L2 Redis Near-Cache, Pub/Sub & Lua Idempotency
-│   └── ariel-outbox-starter/                              # SKIP LOCKED Transactional Outbox & Kafka acks=all relay
-├── services/                                              # Cloud-Native Microservices
+│   └── ariel-outbox-starter/                              # SKIP LOCKED Transactional Outbox & verified Kafka relay
+├── services/                                              # 7 Independently Deployable Microservices
 │   ├── ariel-edge-gateway/                                # Port 8080: API Gateway, Redis Lua Rate Limiter & Routing
 │   ├── ariel-ingestion-service/                           # Port 8081: Idempotency Barrier & Fast-Path Orchestrator
 │   ├── ariel-risk-engine/                                 # Port 8082: Sub-5ms Parallel StructuredTaskScope Risk Engine
@@ -267,33 +279,22 @@ ariel-system/
 │   └── ariel-batch-processor/                             # Port 8086: Spring Batch 6 + Virtual Thread Partition Engine
 ├── deploy/
 │   ├── docker/Dockerfile.java25-cds                       # Multi-stage Java 25 + Layered Boot + AppCDS + ZGC Dockerfile
-│   ├── observability/                                     # OpenTelemetry Collector, Prometheus & Grafana configs
-│   └── k8s/                                               # Multi-AZ Kubernetes Deployments, HPA & KEDA Scalers
-├── docker-compose.yml                                     # Local Polyglot + Observability Stack (Postgres, Kafka, OTel, Grafana)
-├── tests/                                                 # Load, Stress, System Limits & Chaos Engineering Suites
-│   ├── ariel-load-and-chaos-tests/                        # Automated Java 25 High-Load (10k reqs), Limit & Chaos Tests
+│   ├── observability/                                     # OpenTelemetry Collector, Prometheus & Grafana provisioning
+│   └── k8s/                                               # Multi-AZ K8s Deployments, HPA, CronJob & KEDA Scalers
+├── docker-compose.yml                                     # Local Polyglot + LGTM Observability Infrastructure
+├── tests/                                                 # Load, System Limits, Chaos & Governance Suites
+│   ├── ariel-load-and-chaos-tests/                        # 10k VT Benchmark, 50k Batch Benchmark, Chaos & Governance Tests
 │   ├── k6/ariel-scale-and-chaos.js                        # Grafana k6 4-Stage HPA & KEDA Autoscaling Spike Script
-│   └── load-test.sh                                       # End-to-End Fast-Path & Idempotency Verification Script
+│   └── load-test.sh                                       # End-to-End Fast-Path & Idempotency Smoke Script
 ├── .agents/                                               # AI Subagent Personas, Procedural Skills, Rules & Prompts
-└── docs/
-    ├── implementation_plan.md                             # Detailed 4-Phase Technical Implementation Plan
-    ├── developer-guide/                                   # Junior-to-Senior Onboarding, Business & Extension Guides
-    │   ├── 01-onboarding-and-quickstart.md
-    │   ├── 02-business-domain-and-scenarios.md
-    │   ├── 03-java25-springboot4-codebase-tour.md
-    │   ├── 04-extending-and-maintaining-guide.md
-    │   ├── 05-system-design-architecture-and-adrs.md
-    │   ├── 06-performance-load-and-chaos-testing.md
-    │   └── 07-high-performance-batch-processing.md
-    └── architecture/                                      # Architecture Deep-Dive + PlantUML (.puml/.svg/.png)
-        ├── architecture-deep-dive.md
-        ├── system-architecture.puml
-        ├── data-flow-sequence.puml
-        └── scaling-resilience-topology.puml
+└── docs/                                                  # PlantUML Diagrams (.puml/.svg/.png) & Developer Guides (01–07)
 ```
 
 ---
 
-## 9. License
+## 9. Contributing, Security & License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+- **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, coding conventions, architectural governance rules, and PR guidelines.
+- **Security**: See [SECURITY.md](SECURITY.md) for responsible disclosure instructions and built-in security controls.
+- **Release History**: See [CHANGELOG.md](CHANGELOG.md) for versioned release notes.
+- **License**: Distributed under the **MIT License** — see [LICENSE](LICENSE) for details.

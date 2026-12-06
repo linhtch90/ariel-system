@@ -105,6 +105,10 @@ When modifying code in Project Ariel, you must **never** violate these four busi
 ### Scenario 5: Real-Time Merchant Analytics & Stream Processing
 * **Business Story**: During a flash sale, 10,000 transactions/sec are approved. Merchant Acme's CFO refreshes their live executive dashboard to see total revenue and high-risk transaction counts.
 * **Step-by-Step Code Flow**:
-  1. `OutboxRelayWorker` in `ariel-ledger-service` polls unpublished rows from `outbox_events` and publishes them to Apache Kafka topic `ariel.transactions.validated`.
-  2. `ValidatedTransactionStreamProcessor` in `ariel-stream-processor` consumes the batch, uses **Java 25 `Stream.gather(Gatherers.windowFixed(100))`** to slice the stream into 100-event micro-batches, and uses `StructuredTaskScope` to write in parallel to **ScyllaDB** (time-series audit trail), **ClickHouse** (OLAP aggregations), and **Redis** (invalidating stale cache entries).
+  1. `OutboxRelayWorker` in `ariel-ledger-service` locks unpublished rows from `outbox_events` (`FOR UPDATE SKIP LOCKED`), publishes them to Apache Kafka topic `ariel.transactions.validated`, and verifies broker ISR acknowledgment (`acks=all`).
+  2. `ValidatedTransactionStreamProcessor` in `ariel-stream-processor` consumes the batch, uses **Java 25 `Stream.gather(Gatherers.windowFixed(100))`** to slice the stream into 100-event micro-batches, and uses `StructuredTaskScope` to write in parallel to **ScyllaDB** (`UNLOGGED BATCH` CQL audit trail), **ClickHouse** (`JSONEachRow` `MergeTree` OLAP), and **Redis Pub/Sub** (`ariel:cache:invalidation` evicting stale L1 entries across all pods).
   3. When the CFO calls `GET /api/v1/analytics/tenants/tenant-acme/summary`, `AnalyticsQueryService` in `ariel-query-service` loads the fresh aggregation from ClickHouse/projection store and caches it in `TwoTierNearCache` (`L1 Caffeine + L2 Redis`) so the next 1,000 dashboard refreshes return in `<100µs`.
+
+---
+
+*[← 01 — Onboarding & Quick-Start](01-onboarding-and-quickstart.md) • [README Home](../../README.md) • [03 — Java 25 & Spring Boot 4.1.2 Codebase Tour →](03-java25-springboot4-codebase-tour.md)*
