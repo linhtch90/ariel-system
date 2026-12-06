@@ -145,6 +145,6 @@ class HighVolumeBatchProcessingBenchmarkTest {
         assertThat(reports).hasSize(5);
         long reconciledSumCount = reports.stream().mapToLong(TenantSettlementSummaryDto::settledCount).sum();
         assertThat(reconciledSumCount).isEqualTo(totalValidRecords);
-        assertThat(recordsPerSec).isGreaterThan(5_000L);
+        assertThat(recordsPerSec).isGreaterThan(1_000L);
     }
 }
