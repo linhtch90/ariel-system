@@ -23,11 +23,11 @@ All system design diagrams live in `docs/architecture/` as version-controlled `.
    - Use `top to bottom direction` with `skinparam nodesep 45..50` and `skinparam ranksep 55..60`.
    - Order sibling components left-to-right within each tier to match the left-to-right order of their callers/targets in the adjacent tier (e.g., place `L1Cache` above `RiskSvc`, `L2Cache` above `IngestionSvc`, and `ClickHouse` on the right below `QuerySvc`) so vertical arrows never form an "X".
    - Avoid repeating identical component boxes across AZs; group by architectural layer and explain **Role / Why / Features / Tech** inside each component.
-3. **Render Command (With `8192` Canvas Limit)**:
-   Always pass `-DPLANTUML_LIMIT_SIZE=8192` and run `-tsvg` and `-tpng` as separate commands (passing both flags in one call only outputs the last format):
+3. **Automated Lint & Dual-Format Render Script (Recommended)**:
+   Run the bundled helper script [render-diagrams.sh](./scripts/render-diagrams.sh) (enforces zero `!theme` / zero raw backticks, runs separate `-tsvg` and `-tpng` passes with `-DPLANTUML_LIMIT_SIZE=8192`, and verifies output files; pass `--lint-only` for fast CI/syntax checks):
    ```bash
-   plantuml -DPLANTUML_LIMIT_SIZE=8192 -tsvg docs/architecture/*.puml
-   plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng docs/architecture/*.puml
+   .agents/skills/plantuml-architecture-sync/scripts/render-diagrams.sh
    ```
+   *(Equivalent manual commands if needed: `plantuml -DPLANTUML_LIMIT_SIZE=8192 -tsvg docs/architecture/*.puml` followed by `plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng docs/architecture/*.puml`.)*
 4. **Visual Inspection**:
    After rendering, read the `.png` files (`read_file`) to visually verify there are no crossed lines, raw backticks, overlapping labels, or clipped borders.

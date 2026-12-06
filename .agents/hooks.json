@@ -1,0 +1,27 @@
+{
+  "ariel-command-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pre-tool-guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "ariel-plantuml-sync-gate": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stop-diagram-sync-check.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

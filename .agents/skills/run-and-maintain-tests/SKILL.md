@@ -23,6 +23,10 @@ Use this runbook whenever adding or troubleshooting tests across `libs/*`, `serv
   ```bash
   ./gradlew :services:ariel-ledger-service:test --tests "*LedgerCommandServiceIntegrationTest"
   ```
+- Audit AI customization frontmatter/links and run Java 25 architectural governance via [verify-ai-and-arch.sh](./scripts/verify-ai-and-arch.sh):
+  ```bash
+  .agents/skills/run-and-maintain-tests/scripts/verify-ai-and-arch.sh --with-gradle
+  ```
 
 ## 2. Verified Spring Boot 4.1.2, Spring Batch 6 & Java 25 Testing Idioms
 

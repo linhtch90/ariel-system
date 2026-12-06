@@ -1,3 +1,8 @@
+---
+trigger: always_on
+description: Verified Java 25, Spring Boot 4.1.2, Spring Batch 6.0.6, Jackson 3, and Gradle 9.5 Groovy engineering standards and pitfalls for Project Ariel.
+---
+
 # Java 25, Spring Boot 4.1.2, Spring Batch 6 & Gradle 9.5 Engineering Standards (Verified Lessons)
 
 This rule file captures the battle-tested conventions, API specifics, and pitfalls verified while building, benchmarking, and hardening **Project Ariel** on **OpenJDK 25.0.3+ LTS**, **Spring Boot v4.1.2 (Spring Framework 7.0 / Jackson 3)**, **Spring Batch v6.0.6**, and **Gradle 9.5.0**.

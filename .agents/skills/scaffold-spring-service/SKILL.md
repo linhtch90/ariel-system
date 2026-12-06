@@ -9,6 +9,13 @@ description: >-
 
 Follow this workflow whenever a new service module (e.g., an 8th microservice `services/ariel-notification-service` on Port `8087`) is added to the repository.
 
+## Quick Automated Scaffolding (Recommended)
+Run [scaffold-service.sh](./scripts/scaffold-service.sh) (supports `--dry-run` to preview files, enforces `ariel-*` naming and port `>= 8087`, generates `build.gradle`, Clean package directories, Virtual Thread `application.yml`, offline-safe `@SpringBootTest`, and `settings.gradle` registration):
+```bash
+.agents/skills/scaffold-spring-service/scripts/scaffold-service.sh --dry-run ariel-notification-service 8087 notification
+.agents/skills/scaffold-spring-service/scripts/scaffold-service.sh ariel-notification-service 8087 notification
+```
+
 ## Step 1: Register Module in `settings.gradle`
 1. Open the root [`settings.gradle`](../../../settings.gradle) file.
 2. Add `include 'services:<service-name>'` under the `services:*` section (ports `8080`–`8086` are assigned to the 7 core services; allocate `8087+` for new services).

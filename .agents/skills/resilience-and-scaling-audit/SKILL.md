@@ -36,9 +36,9 @@ Use this checklist and reference guide to verify fault tolerance, observability 
    - Pass `--enable-preview -XX:+UseZGC` (ZGC is generational by default in Java 25; never pass the removed `-XX:+ZGenerational` flag).
 
 ## 3. Running Automated Load, Batch, Limits & Chaos Verification
-1. Execute the full JVM load (`10k` VT requests), batch (`50k` records across 8 partitions), limit-saturation, and 4-experiment Chaos suite:
+1. Execute the bundled audit & benchmark runner [run-resilience-benchmarks.sh](./scripts/run-resilience-benchmarks.sh) (runs Micrometer Resilience4j starter tests + `10k` VT load + `50k` 8-partition batch + limit-saturation + 4 Chaos experiments):
    ```bash
-   ./gradlew :tests:ariel-load-and-chaos-tests:test --rerun-tasks
+   .agents/skills/resilience-and-scaling-audit/scripts/run-resilience-benchmarks.sh
    ```
 2. Execute the external 4-stage Grafana k6 HPA/KEDA autoscaling spike test:
    ```bash

@@ -48,13 +48,18 @@ This file serves as the root rulebook and architectural compass for all AI codin
 
 Before executing architectural, implementation, or testing tasks, consult the specialized assets in `.agents/` and `docs/`:
 
-- **Rules**: [java25-springboot4-standards.md](.agents/rules/java25-springboot4-standards.md)
-- **Skills**:
-  - [scaffold-spring-service](.agents/skills/scaffold-spring-service/SKILL.md)
+- **Rules & Hierarchical Directory Scopes**:
+  - [java25-springboot4-standards.md](.agents/rules/java25-springboot4-standards.md) (`always_on` Java 25, Spring Boot 4.1.2, Jackson 3 & Batch 6 standards)
+  - [services/AGENTS.md](services/AGENTS.md) • [tests/AGENTS.md](tests/AGENTS.md) (directory-scoped microservice & benchmark rules)
+- **Lifecycle Hooks & Cross-Agent Bridges**:
+  - [hooks.json](.agents/hooks.json) ([pre-tool-guard.py](.agents/hooks/pre-tool-guard.py), [stop-diagram-sync-check.py](.agents/hooks/stop-diagram-sync-check.py))
+  - [CLAUDE.md](CLAUDE.md) • [copilot-instructions.md](.github/copilot-instructions.md)
+- **Skills & Executable Helpers**:
+  - [scaffold-spring-service](.agents/skills/scaffold-spring-service/SKILL.md) ([scaffold-service.sh](.agents/skills/scaffold-spring-service/scripts/scaffold-service.sh))
   - [implement-caching-messaging](.agents/skills/implement-caching-messaging/SKILL.md)
-  - [resilience-and-scaling-audit](.agents/skills/resilience-and-scaling-audit/SKILL.md)
-  - [plantuml-architecture-sync](.agents/skills/plantuml-architecture-sync/SKILL.md)
-  - [run-and-maintain-tests](.agents/skills/run-and-maintain-tests/SKILL.md)
+  - [resilience-and-scaling-audit](.agents/skills/resilience-and-scaling-audit/SKILL.md) ([run-resilience-benchmarks.sh](.agents/skills/resilience-and-scaling-audit/scripts/run-resilience-benchmarks.sh))
+  - [plantuml-architecture-sync](.agents/skills/plantuml-architecture-sync/SKILL.md) ([render-diagrams.sh](.agents/skills/plantuml-architecture-sync/scripts/render-diagrams.sh))
+  - [run-and-maintain-tests](.agents/skills/run-and-maintain-tests/SKILL.md) ([verify-ai-and-arch.sh](.agents/skills/run-and-maintain-tests/scripts/verify-ai-and-arch.sh))
 - **Agent Personas**:
   - [cloud-architect.md](.agents/agents/cloud-architect.md)
   - [java-microservice-engineer.md](.agents/agents/java-microservice-engineer.md)
