@@ -1,22 +1,38 @@
-# Project Ariel — Master DEV.to Technical Blog Series Roadmap (17 Articles)
+# Project Ariel — Master DEV.to Technical Blog Series Roadmap (25 Articles)
 
-This directory contains **17 publication-ready technical articles** organized into **3 complementary DEV.to (`dev.to`) series** showcasing [**Project Ariel**](https://github.com/linhtch90/ariel-system)—an open-source, ultra-low-latency (`<15ms P99`, `23,500+ RPS`), cloud-native financial transaction, risk, batch settlement, and telemetry platform built on **Java 25 LTS**, **Spring Boot 4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5**.
+This directory contains **25 publication-ready technical articles** organized into **4 complementary DEV.to (`dev.to`) series**—spanning from a **zero-to-one Beginner Track** all the way to **Staff-Engineer architecture and JVM performance**—showcasing [**Project Ariel**](https://github.com/linhtch90/ariel-system), an open-source, ultra-low-latency (`<15ms P99`, `23,500+ RPS`), cloud-native financial transaction, risk, batch settlement, and telemetry platform built on **Java 25 LTS**, **Spring Boot 4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5**.
 
 ---
 
-## 1. Strategic Multi-Series Architecture
+## 1. Strategic Multi-Series Architecture (Beginner $\rightarrow$ Staff Engineer)
 
-Each series targets a distinct developer persona and DEV.to tag cluster while cross-pollinating readers across all 17 articles:
+Each series targets a distinct developer persona and DEV.to tag cluster while cross-pollinating readers across all 25 articles:
 
 | Publication Order | Directory | DEV.to `series:` Name | Posts | Target Audience & Primary DEV.to Tags |
 | :---: | :--- | :--- | :---: | :--- |
+| **Series 0** *(Beginner On-Ramp)* | [`series-0-springboot-microservices-for-beginners/`](series-0-springboot-microservices-for-beginners/) | `Spring Boot Microservices from Scratch` | **8** | Beginners, students & monolith developers building their first Spring Boot microservices system (`beginners`, `springboot`, `java`, `microservices`). |
 | **Series 1** *(Anchor)* | [`series-1-anatomy-of-the-stack/`](series-1-anatomy-of-the-stack/) | `Anatomy of a Modern Fintech Stack` | **5** | Full-stack backend, data & platform engineers curious *why* each tool was chosen and *how* 10+ technologies connect (`architecture`, `database`, `kafka`, `devops`). |
 | **Series 2** *(System Design)* | [`series-2-cloud-native-blueprint/`](series-2-cloud-native-blueprint/) | `Beyond CRUD Microservices: Cloud-Native Blueprint` | **6** | Polyglot backend engineers, tech leads, SREs & architects building production microservices (`microservices`, `systemdesign`, `cloudnative`, `kubernetes`). |
 | **Series 3** *(JVM Performance)* | [`series-3-java25-and-springboot4/`](series-3-java25-and-springboot4/) | `23k RPS Fintech Engine on Java 25 & Spring Boot 4` | **6** | Java/Spring/JVM & AI-assisted engineers mastering Virtual Threads, `StructuredTaskScope`, `ScopedValue`, Batch 6 & Agentic Governance (`java`, `springboot`, `performance`, `ai`). |
 
 ---
 
-## 2. Complete 17-Article Inventory & Cross-Link Matrix
+## 2. Complete 25-Article Inventory & Cross-Link Matrix
+
+### Series 0 — `Spring Boot Microservices from Scratch` (8 Parts — Beginner On-Ramp)
+
+| Part | File | Article Title | What Beginners Build & Learn | Graduates Into |
+| :---: | :--- | :--- | :--- | :--- |
+| **1** | [`part-01-from-monolith-to-microservices.md`](series-0-springboot-microservices-for-beginners/part-01-from-monolith-to-microservices.md) | **From Monolith to Microservices: What They Actually Are (By Tracing One $50 Payment)** | Monolith vs. microservices, splitting by business job (never DB nouns), sync HTTP vs. async Kafka events, tracing one $50 payment (`:8080` $\rightarrow$ `:8086`). | Series 2 Part 1 |
+| **2** | [`part-02-your-first-springboot-microservice.md`](series-0-springboot-microservices-for-beginners/part-02-your-first-springboot-microservice.md) | **Your First Spring Boot Microservice: Controllers, Java `record` DTOs, Validation & Clean Errors** | Clean folder anatomy, `spring.threads.virtual.enabled=true`, immutable `record` DTOs + `@Valid`, and RFC 9457 `ProblemDetail` via `@RestControllerAdvice`. | Series 2 Part 2 |
+| **3** | [`part-03-database-per-service-and-distributed-transactions.md`](series-0-springboot-microservices-for-beginners/part-03-database-per-service-and-distributed-transactions.md) | **Database-Per-Service & Distributed Transactions: JPA, Flyway & The Outbox Pattern Explained** | Private schemas with Flyway (`V1__init.sql`), `@Version` optimistic locking, why 2PC fails, the Dual-Write Bug, and atomic Transactional Outbox + Idempotency. | Series 2 Part 4 • Series 1 Part 3 |
+| **4** | [`part-04-inter-service-http-vs-grpc-and-api-gateway.md`](series-0-springboot-microservices-for-beginners/part-04-inter-service-http-vs-grpc-and-api-gateway.md) | **How Microservices Talk: Why We Chose HTTP (`@HttpExchange`) Over gRPC, Plus API Gateways** | Honest HTTP/JSON vs. gRPC trade-offs, declarative `@HttpExchange` + `RestClient`, auto-propagating `X-Correlation-Id`, timeouts/circuit breakers, and Edge Gateway (`:8080`). | Series 1 Part 1 • Series 3 Part 1 |
+| **5** | [`part-05-caching-and-kafka-stream-processing.md`](series-0-springboot-microservices-for-beginners/part-05-caching-and-kafka-stream-processing.md) | **Caching & Stream Processing for Beginners: Redis Speedups, Kafka Consumers & Dead-Letter Queues** | Kafka topics/partitions/consumer groups, `@KafkaListener` batch stream processing, poison-pill Dead-Letter Queues (`ariel.dlq`), `Gatherers.windowFixed`, and L1/L2 Redis caching. | Series 1 Part 2 & 4 • Series 3 Part 3 |
+| **6** | [`part-06-batch-jobs-and-timer-handling.md`](series-0-springboot-microservices-for-beginners/part-06-batch-jobs-and-timer-handling.md) | **Batch Jobs & Timers in Microservices: Spring Batch 6, `@Scheduled` Traps & Kubernetes `CronJobs`** | Streaming vs. Batch, Spring Batch 6 chunk checkpoints & fault-tolerant skips, multi-pod timer traps, `@Scheduled` + `SKIP LOCKED` polling vs. external Kubernetes `CronJob`. | Series 3 Part 4 • Series 2 Part 3 |
+| **7** | [`part-07-monitoring-setup-prometheus-otel-grafana.md`](series-0-springboot-microservices-for-beginners/part-07-monitoring-setup-prometheus-otel-grafana.md) | **Monitoring Microservices from Scratch: Actuator, OpenTelemetry, Prometheus & Grafana Setup** | Integrating Actuator, Micrometer & OpenTelemetry across all services, plus step-by-step Docker Compose setup of `otel-collector-config.yaml`, `prometheus.yml` & Grafana. | Series 1 Part 5 |
+| **8** | [`part-08-testing-and-running-microservices-locally.md`](series-0-springboot-microservices-for-beginners/part-08-testing-and-running-microservices-locally.md) | **Testing & Running Microservices on Your Laptop (Without Boiling the Ocean)** | Fast offline defaults, Spring Boot 4 `MockMvc` + `@MockitoBean`, H2 PostgreSQL-mode tests, full `docker compose` walkthrough, and graduation roadmap into Series 1–3. | Series 2 Part 5 |
+
+---
 
 ### Series 1 — `Anatomy of a Modern Fintech Stack` (5 Parts)
 
@@ -58,10 +74,11 @@ Each series targets a distinct developer persona and DEV.to tag cluster while cr
 
 ## 3. Recommended Publishing Cadence & DEV.to Checklist
 
-### Suggested 9-Week Cadence (2 Posts / Week — Tuesday & Thursday Mornings UTC)
-1. **Weeks 1–3 (Anchor the Stack)**: Publish **Series 1 (`Parts 1–5`)** + **Series 2 (`Part 1`)** so new readers grasp how all 7 services and polyglot stores fit together.
-2. **Weeks 4–6 (Architectural Authority)**: Publish **Series 2 (`Parts 2–6`)** interleaved with **Series 3 (`Part 1`)**.
-3. **Weeks 7–9 (Deep Performance & AI Payoff)**: Publish **Series 3 (`Parts 2–6`)**, culminating in the Agentic Engineering & Chaos posts.
+### Suggested 13-Week Cadence (2 Posts / Week — Tuesday & Thursday Mornings UTC)
+1. **Weeks 1–4 (Top-of-Funnel Beginner Audience)**: Publish **Series 0 (`Parts 1–8`)** using DEV.to's high-traffic `#beginners`, `#springboot`, and `#java` tags—or interleave 1 beginner post on Tuesdays and 1 advanced Series 1–3 post on Thursdays so both junior and senior readers follow along weekly!
+2. **Weeks 5–7 (Anchor the Full Production Stack)**: Publish **Series 1 (`Parts 1–5`)** + **Series 2 (`Part 1`)** so readers see how all 7 services and polyglot stores connect in depth.
+3. **Weeks 8–10 (Architectural Authority)**: Publish **Series 2 (`Parts 2–6`)** interleaved with **Series 3 (`Part 1`)**.
+4. **Weeks 11–13 (Deep Performance & AI Payoff)**: Publish **Series 3 (`Parts 2–6`)**, culminating in the Chaos Engineering & Agentic Engineering posts.
 
 ### Pre-Publish Checklist on DEV.to
 - [ ] Every article starts with `published: false` so you can paste or push via the [DEV Forem API](https://developers.forem.com/api/v1#tag/articles/operation/createArticle) as a private draft, preview formatting, and flip `published: true` when ready.

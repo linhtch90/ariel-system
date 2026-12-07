@@ -215,7 +215,7 @@ Audit every AI rule, skill frontmatter, subagent definition, relative Markdown l
 
 Thank you for reading all 6 parts of **23k RPS Fintech Engine on Java 25 & Spring Boot 4**! If this series helped you navigate Virtual Threads, JEP 505 Structured Concurrency, Spring Batch 6, Resilience4j Chaos testing, or Agentic Governance, drop a star on [**`linhtch90/ariel-system`**](https://github.com/linhtch90/ariel-system).
 
-- **🗺️ Master Roadmap (All 17 Articles)**: [`00-editorial-roadmap.md`](../00-editorial-roadmap.md)
+- **🗺️ Master Roadmap (All 25 Articles)**: [`00-editorial-roadmap.md`](../00-editorial-roadmap.md)
 - **⬅️ Previous (Series 3, Part 5)**: [`part-05-chaos-engineering-flash-sales-and-resilience4j.md`](./part-05-chaos-engineering-flash-sales-and-resilience4j.md) — *Surviving a 100x Flash Sale & Total Redis Blackout with Java 25 & Resilience4j*
 - **🔄 Restart Series 3 (Part 1)**: [`part-01-farewell-reactive-23k-rps-java25.md`](./part-01-farewell-reactive-23k-rps-java25.md) — *Farewell Reactive Boilerplate: Hitting 23,500 RPS & 13.6ms P99 with Java 25 & Spring Boot 4.1*
 - **🔗 Companion Deep-Dives**:

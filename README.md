@@ -251,7 +251,7 @@ Our documentation in [`docs/`](docs/) is structured as a progressive **Junior-to
 | **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Spring Batch 6 + Virtual Thread partitions, $O(1)$ Keyset Seek pagination, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD reconciliation. |
 | **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Service boundary rationale across all 7 microservices, 4-tier hybrid streaming/batch/lakehouse architecture, and polyglot persistence matrix. |
 | **[Technical Specification & Module Graph](docs/implementation_plan.md)** | **All Engineers** | End-to-end module dependency graph, component specifications, and verification blueprint. |
-| **[DEV.to Technical Blog Series (17 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Community & All Levels** | 3 complete series covering **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, and **Java 25 & Spring Boot 4 (6 parts)**. |
+| **[DEV.to Technical Blog Series (25 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Beginners $\rightarrow$ Staff Engineers** | 4 complete series covering **Spring Boot Microservices from Scratch (8 parts)**, **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, and **Java 25 & Spring Boot 4 (6 parts)**. |
 
 ---
 
