@@ -2,6 +2,9 @@
 
 This directory contains **25 publication-ready technical articles** organized into **4 complementary DEV.to (`dev.to`) series**—spanning from a **zero-to-one Beginner Track** all the way to **Staff-Engineer architecture and JVM performance**—showcasing [**Project Ariel**](https://github.com/linhtch90/ariel-system), an open-source, ultra-low-latency (`<15ms P99`, `23,500+ RPS`), cloud-native financial transaction, risk, batch settlement, and telemetry platform built on **Java 25 LTS**, **Spring Boot 4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5**.
 
+> **Studying to Reach Senior / Staff Engineer Level?**
+> Open [**`01-mastery-curriculum-and-staff-study-guide.md`**](01-mastery-curriculum-and-staff-study-guide.md) for the **Learner's Syllabus**: diagnostic placement, Little's Law capacity-sizing math, 6 hands-on "Break-It & Prove-It" chaos labs, 12 Senior/Staff system-design defense questions, and 3 fintech capstone specs.
+
 ---
 
 ## 1. Strategic Multi-Series Architecture (Beginner $\rightarrow$ Staff Engineer)

@@ -82,5 +82,6 @@ Before executing architectural, implementation, or testing tasks, consult the sp
   - [architecture-deep-dive.md](docs/architecture/architecture-deep-dive.md)
   - [implementation_plan.md](docs/implementation_plan.md)
   - [00-editorial-roadmap.md](docs/blog-series/00-editorial-roadmap.md) (25-article DEV.to technical blog series across 4 tracks: Beginner $\rightarrow$ Staff Engineer)
+  - [01-mastery-curriculum-and-staff-study-guide.md](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md) (structured Junior $\rightarrow$ Staff study syllabus, capacity math, chaos labs & design defense Q&A)
 - **Open-Source Governance & CI/CD**:
   - [CONTRIBUTING.md](CONTRIBUTING.md) • [SECURITY.md](SECURITY.md) • [CHANGELOG.md](CHANGELOG.md) • [ci.yml](.github/workflows/ci.yml)

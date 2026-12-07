@@ -253,6 +253,7 @@ Our documentation in [`docs/`](docs/) is structured as a progressive **Junior-to
 | **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Service boundary rationale across all 7 microservices, 4-tier hybrid streaming/batch/lakehouse architecture, and polyglot persistence matrix. |
 | **[Technical Specification & Module Graph](docs/implementation_plan.md)** | **All Engineers** | End-to-end module dependency graph, component specifications, and verification blueprint. |
 | **[DEV.to Technical Blog Series (25 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Beginners $\rightarrow$ Staff Engineers** | 4 complete series covering **Spring Boot Microservices from Scratch (8 parts)**, **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, and **Java 25 & Spring Boot 4 (6 parts)**. |
+| **[Master Study Guide & Staff Engineering Syllabus](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md)** | **Junior $\rightarrow$ Staff Fintech / Venture Prep** | 4-milestone curriculum pairing all 25 blogs + 7 guides with **Little's Law capacity math**, **6 break-and-prove chaos labs**, **12 Staff interview defense Q&As**, and **3 fintech capstones**. |
 
 ---
 
