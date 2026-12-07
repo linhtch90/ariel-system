@@ -112,6 +112,21 @@ If you need to add an 8th microservice (for example, `services/ariel-notificatio
 - **How Automatic Scaling Responds**: In Kubernetes, **KEDA** ([`ariel-keda-kafka-scaler.yaml`](../../deploy/k8s/ariel-keda-kafka-scaler.yaml)) monitors consumer lag on `ariel.transactions.validated` and automatically scales `ariel-stream-processor` from `3` up to `64` pods when lag exceeds `5,000` messages per partition.
 - **How Poison Pills Are Handled**: If a malformed message fails deserialization or validation in [`ValidatedTransactionStreamProcessor`](../../services/ariel-stream-processor/src/main/java/io/ariel/stream/processor/ValidatedTransactionStreamProcessor.java), it is isolated into the `ariel.dlq` topic without blocking valid messages in the batch.
 
+### Symptom E: Tracing Any Production Error End-to-End via Centralized Logs (Grafana Loki)
+- **How Logs Flow**: Every microservice automatically runs [`ScopedValueCorrelationFilter`](../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ScopedValueCorrelationFilter.java) and [`ArielOpenTelemetryLogbackAppender`](../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielOpenTelemetryLogbackAppender.java), forwarding SLF4J/Logback events (including child `StructuredTaskScope` Virtual Thread logs!) over OTLP (`:4318/v1/logs`) through [`otel-collector-config.yaml`](../../deploy/observability/otel-collector-config.yaml) into **Grafana Loki 3.2** ([`loki-config.yaml`](../../deploy/observability/loki-config.yaml)) with structured metadata (`correlationId`, `tenantId`, `idempotencyKey`, `errorCode`, `exception.type`), while Kubernetes pods also emit Spring Boot 4 ECS JSON to `stdout` (`ARIEL_LOG_FORMAT=ecs`).
+- **Step-by-Step Troubleshooting Playbook**:
+  1. Copy the `correlationId` returned in the client's RFC 9457 `ProblemDetail` response (or `X-Correlation-Id` response header).
+  2. Open **Grafana Explore** (`http://localhost:3000/explore`), switch the datasource dropdown to **Loki**, and run:
+     ```logql
+     {service_name=~"ariel-.*"} | correlationId = "<paste-correlation-id>"
+     ```
+  3. To audit all warnings, rejections, circuit-breaker trips, or DLQ poison-pill quarantines across the entire cluster:
+     ```logql
+     {service_name=~"ariel-.*"} |= "WARN"
+     {service_name="ariel-ingestion-service"} | errorCode = "DUPLICATE_IN_FLIGHT_REQUEST"
+     {service_name=~"ariel-(stream|batch)-processor"} |= "poison-pill"
+     ```
+
 ---
 
 ## Recipe 6: Enabling Live ClickHouse, ScyllaDB & Redis Pub/Sub Clusters

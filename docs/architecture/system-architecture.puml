@@ -69,7 +69,7 @@ package "5. Polyglot Analytical & Lakehouse Layer — Why: Purpose-Built Storage
 ' TIER 5: OBSERVABILITY & AUTOSCALING FOOTNOTE
 ' ==========================================
 package "6. Cloud-Native Observability, CI/CD & Autoscaling Plane — Why: Zero Blind Spots & Elastic Capacity" as ObsPkg #F3E8FF {
-    component "**OpenTelemetry + Prometheus + Grafana**\n//Role: Full-Stack Telemetry & Resilience Metrics//\n• W3C TraceContext + ""ScopedValue"" correlation across HTTP, Batch & Kafka\n• Micrometer RED metrics, Resilience4j states & Generational ZGC pause stats" as OTel #D8B4FE
+    component "**OpenTelemetry + Prometheus + Loki + Grafana**\n//Role: Unified Metrics, Traces & Centralized Log Pipeline//\n• W3C TraceContext + ""ScopedValue""/MDC correlation across HTTP, Batch & Kafka\n• OTLP Logs (""ArielOpenTelemetryLogbackAppender"") -> Loki 3.2 Structured Metadata\n• Micrometer RED metrics, Resilience4j states & Generational ZGC pause stats" as OTel #D8B4FE
     component "**Kubernetes HPA + KEDA + Java 25 AppCDS**\n//Role: Fast Cold-Start & Dual Horizontal Autoscaling//\n• **HPA**: Scales stateless API pods (""3 -> 100+"") on RPS & CPU; AppCDS boots in <2s\n• **KEDA & CronJob**: Scales Stream & Batch workers (""3 -> 64"") on Kafka Lag" as KEDA #C084FC
 }
 

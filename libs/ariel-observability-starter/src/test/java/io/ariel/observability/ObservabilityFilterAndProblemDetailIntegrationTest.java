@@ -40,7 +40,8 @@ class ObservabilityFilterAndProblemDetailIntegrationTest {
         @GetMapping("/probe/context")
         String currentContext() {
             var ctx = RequestContextHolder.current();
-            return ctx.correlationId() + "|" + ctx.tenantId() + "|" + ctx.idempotencyKey();
+            String mdcCorr = org.slf4j.MDC.get(ScopedValueCorrelationFilter.MDC_CORRELATION_ID);
+            return ctx.correlationId() + "|" + ctx.tenantId() + "|" + ctx.idempotencyKey() + "|" + mdcCorr;
         }
 
         @PostMapping("/probe/validate")
@@ -86,7 +87,10 @@ class ObservabilityFilterAndProblemDetailIntegrationTest {
                 .andExpect(header().string(RequestContextHolder.HEADER_CORRELATION_ID, "corr-abc-001"))
                 .andExpect(header().string(RequestContextHolder.HEADER_TENANT_ID, "tenant-fintech"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                        .string("corr-abc-001|tenant-fintech|idem-xyz-999"));
+                        .string("corr-abc-001|tenant-fintech|idem-xyz-999|corr-abc-001"));
+        assertThat(org.slf4j.MDC.get(ScopedValueCorrelationFilter.MDC_CORRELATION_ID)).isNull();
+        assertThat(org.slf4j.MDC.get(ScopedValueCorrelationFilter.MDC_TENANT_ID)).isNull();
+        assertThat(org.slf4j.MDC.get(ScopedValueCorrelationFilter.MDC_IDEMPOTENCY_KEY)).isNull();
     }
 
     @Test

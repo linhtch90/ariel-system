@@ -1,0 +1,2 @@
+org.springframework.boot.logging.structured.StructuredLoggingJsonMembersCustomizer=\
+io.ariel.observability.ArielStructuredLogCustomizer

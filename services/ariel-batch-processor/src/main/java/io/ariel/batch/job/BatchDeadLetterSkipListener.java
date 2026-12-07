@@ -78,6 +78,12 @@ public class BatchDeadLetterSkipListener implements SkipListener<StagedBatchRow,
             reason = reason.substring(0, 500);
         }
         final String truncatedReason = reason;
+        log.atWarn()
+                .addKeyValue("jobName", jobName)
+                .addKeyValue("batchId", batchId)
+                .addKeyValue("itemId", itemId)
+                .log("Quarantining poison-pill batch itemId={} in job={} to {}: {}",
+                        itemId, jobName, BATCH_DLQ_TOPIC, truncatedReason);
         requiresNewTx.executeWithoutResult(_ -> jdbcTemplate.update(
                 INSERT_DLQ_SQL,
                 UUID.randomUUID().toString(),

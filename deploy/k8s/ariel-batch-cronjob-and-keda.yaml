@@ -39,6 +39,10 @@ spec:
               value: "--enable-preview -XX:+UseZGC -XX:MaxRAMPercentage=75.0"
             - name: POSTGRES_READ_REPLICA_URL
               value: "jdbc:postgresql://ariel-postgres-read-replica.ariel-prod.svc.cluster.local:5432/ariel_ledger?reWriteBatchedInserts=true"
+            - name: ARIEL_LOG_FORMAT
+              value: "ecs"
+            - name: OTEL_EXPORTER_OTLP_LOGS_ENDPOINT
+              value: "http://ariel-otel-collector.ariel-prod.svc.cluster.local:4318/v1/logs"
           resources:
             requests:
               cpu: "1000m"

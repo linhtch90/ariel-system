@@ -176,7 +176,7 @@ Project Ariel demonstrates how **Real-Time Streaming** and **High-Performance Ba
 
 ### 6.3 Start Full Polyglot + Observability Stack (Docker Compose)
 ```bash
-# 1. Start PostgreSQL 17, Valkey/Redis 8, Kafka (KRaft), ScyllaDB, ClickHouse, OTel Collector (:4318), Prometheus (:9090), and Grafana (:3000):
+# 1. Start PostgreSQL 17, Valkey/Redis 8, Kafka (KRaft), ScyllaDB, ClickHouse, Loki (:3100), OTel Collector (:4318), Prometheus (:9090), and Grafana (:3000):
 docker compose up -d
 
 # 2. Boot the microservices (in separate terminals or via your IDE):
@@ -193,7 +193,8 @@ docker compose up -d
 ```
 
 - **Prometheus UI**: `http://localhost:9090` (scrapes Micrometer, ZGC, and Resilience4j metrics across `:8080`–`:8086`)
-- **Grafana UI**: `http://localhost:3000` (pre-provisioned Prometheus datasource)
+- **Grafana Loki API**: `http://localhost:3100` (ingests centralized OTLP structured logs with `correlationId`, `tenantId`, and `errorCode` metadata)
+- **Grafana UI (Metrics & Log Explorer)**: `http://localhost:3000` (pre-provisioned **Prometheus** and **Loki** datasources; open `/explore` to search logs across all 7 services via LogQL)
 - **Build Production Java 25 AppCDS Container Image**:
   ```bash
   docker build -f deploy/docker/Dockerfile.java25-cds --build-arg SERVICE_NAME=ariel-edge-gateway -t ariel-edge-gateway:latest .

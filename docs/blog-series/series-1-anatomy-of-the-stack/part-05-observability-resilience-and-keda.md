@@ -18,8 +18,9 @@ In the **Part 5 finale** of *Anatomy of a Modern Fintech Stack*, we wire **Resil
 | Layer | Artifact in Repo | Port / Endpoint | Closed-Loop Runtime Role |
 | :--- | :--- | :--- | :--- |
 | **Fault Tolerance** | [`ArielObservabilityAutoConfiguration.java`](https://github.com/linhtch90/ariel-system/blob/main/libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielObservabilityAutoConfiguration.java) | In-JVM + RFC 9457 (`503`/`429`) | Micrometer-bound `CircuitBreaker` & `SemaphoreBulkhead` |
-| **OTel Collector** | [`deploy/observability/otel-collector-config.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/otel-collector-config.yaml) | `:4317` (gRPC), `:4318` (HTTP), `:8889` | Batches OTLP traces & metrics from Spring Boot 4.1.2 |
-| **Prometheus + Grafana** | [`prometheus.yml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/prometheus.yml) & [`grafana-datasources.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/grafana-datasources.yaml) | `:9090` & `:3000` | Scrapes `:8889` + `/actuator/prometheus` (`:8080`–`:8086`) every `5s` |
+| **Centralized Logs** | [`ArielOpenTelemetryLogbackAppender.java`](https://github.com/linhtch90/ariel-system/blob/main/libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielOpenTelemetryLogbackAppender.java) & [`loki-config.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/loki-config.yaml) | `:4318/v1/logs` $\rightarrow$ Loki `:3100/otlp` | `ScopedValue`/MDC + Virtual Thread OTLP logs $\rightarrow$ Loki 3.2 Structured Metadata |
+| **OTel Collector** | [`deploy/observability/otel-collector-config.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/otel-collector-config.yaml) | `:4317` (gRPC), `:4318` (HTTP), `:8889` | Batches OTLP traces, metrics & logs from Spring Boot 4.1.2 |
+| **Prometheus + Grafana** | [`prometheus.yml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/prometheus.yml) & [`grafana-datasources.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/grafana-datasources.yaml) | `:9090` & `:3000` | Scrapes `:8889` + `/actuator/prometheus` (`:8080`–`:8086`); queries PromQL & LogQL |
 | **Fast-Path HPA** | [`deploy/k8s/ariel-deployments-and-hpa.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/k8s/ariel-deployments-and-hpa.yaml) | `/actuator/health/{liveness,readiness}` | Multi-AZ topology spread + `3 -> 100` replica CPU/RAM burst |
 | **Lag-Driven KEDA** | [`ariel-keda-kafka-scaler.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/k8s/ariel-keda-kafka-scaler.yaml) & [`ariel-batch-cronjob-and-keda.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/k8s/ariel-batch-cronjob-and-keda.yaml) | Kafka `:9092` consumer groups | Scales stream (`3 -> 64`) & batch (`2 -> 32`) on partition lag |
 
@@ -101,19 +102,22 @@ public ProblemDetail handleCircuitBreakerOpen(CallNotPermittedException ex) {
 
 ---
 
-## Deep Wiring 2: The Telemetry Pipeline (Actuator + OTel `:4318` -> Prometheus -> Grafana)
+## Deep Wiring 2: The 3-Signal Telemetry Pipeline (Actuator + OTel `:4318` -> Loki & Prometheus -> Grafana)
 
-Here is how metrics and distributed traces flow across [`docker-compose.yml`](https://github.com/linhtch90/ariel-system/blob/main/docker-compose.yml) and `deploy/observability/`:
+Here is how metrics, distributed traces, and `ScopedValue`-enriched centralized logs flow across [`docker-compose.yml`](https://github.com/linhtch90/ariel-system/blob/main/docker-compose.yml) and `deploy/observability/`:
 
 ```text
 7 Ariel Services (:8080–:8086)
-  ├── OTLP Push (:4318 HTTP / :4317 gRPC) ──► otel-collector (batch: 1s / 1024) ──► :8889 Exporter
-  └── /actuator/prometheus Pull           ────────────────────────────────────────┐
-                                                                                  ▼
-                                              Grafana (:3000) ◄── Query ── Prometheus (:9090, 5s scrape)
+  ├── OTLP Logs (:4318/v1/logs via ArielOpenTelemetryLogbackAppender) ──► otel-collector ──► Grafana Loki 3.2 (:3100/otlp)
+  ├── OTLP Metrics/Traces (:4318 HTTP / :4317 gRPC)                   ──► otel-collector ──► :8889 Exporter
+  └── /actuator/prometheus Pull                                       ─────────────────────┐         │
+                                                                                           ▼         ▼
+                                                            Grafana (:3000 PromQL & LogQL) ◄── Prometheus (:9090, 5s scrape)
 ```
 
-In [`deploy/observability/otel-collector-config.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/otel-collector-config.yaml), the OpenTelemetry Collector receives OTLP gRPC (`:4317`) and HTTP (`:4318`), batches payloads (`timeout: 1s`, `send_batch_size: 1024`), and exposes aggregated metrics on `:8889`, while [`deploy/observability/prometheus.yml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/prometheus.yml) scrapes both `:8889` and all 7 microservice `/actuator/prometheus` endpoints every `5s`:
+Even inside forked `StructuredTaskScope` child Virtual Threads (where `ThreadLocal` `MDC` does not automatically copy), [`ArielOpenTelemetryLogbackAppender.java`](https://github.com/linhtch90/ariel-system/blob/main/libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielOpenTelemetryLogbackAppender.java) overlays `RequestContextHolder.CONTEXT` (`ScopedValue`) onto every OpenTelemetry `LogRecordBuilder`—indexing `service.name` in Loki while storing `correlationId`, `tenantId`, `idempotencyKey`, and `errorCode` as Loki 3 Structured Metadata (`{service_name=~"ariel-.*"} | correlationId="..."`).
+
+In [`deploy/observability/otel-collector-config.yaml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/otel-collector-config.yaml), the OpenTelemetry Collector receives OTLP gRPC (`:4317`) and HTTP (`:4318`), batches payloads (`timeout: 1s`, `send_batch_size: 1024`), routes logs to `http://loki:3100/otlp`, and exposes aggregated metrics on `:8889`, while [`deploy/observability/prometheus.yml`](https://github.com/linhtch90/ariel-system/blob/main/deploy/observability/prometheus.yml) scrapes both `:8889` and all 7 microservice `/actuator/prometheus` endpoints every `5s`:
 
 ```yaml
 global:

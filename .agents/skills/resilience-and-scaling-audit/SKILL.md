@@ -17,10 +17,12 @@ Use this checklist and reference guide to verify fault tolerance, observability 
 - **Perimeter Rate Limiter**: [`RedisTokenBucketRateLimiter.java`](../../../services/ariel-edge-gateway/src/main/java/io/ariel/gateway/ratelimit/RedisTokenBucketRateLimiter.java)
 - **Protected Fast-Path Orchestration**: [`IngestionOrchestrationUseCase.java`](../../../services/ariel-ingestion-service/src/main/java/io/ariel/ingestion/usecase/IngestionOrchestrationUseCase.java)
 - **`StructuredTaskScope` Deadline Cancellation**: [`ParallelRiskEvaluationService.java`](../../../services/ariel-risk-engine/src/main/java/io/ariel/risk/service/ParallelRiskEvaluationService.java)
-- **RFC 9457 `ProblemDetail` Error Mapping**: [`GlobalProblemDetailExceptionHandler.java`](../../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/GlobalProblemDetailExceptionHandler.java)
+- **RFC 9457 `ProblemDetail` Error Mapping & Centralized OTLP Logging**:
+  - [`GlobalProblemDetailExceptionHandler.java`](../../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/GlobalProblemDetailExceptionHandler.java)
+  - [`ArielLoggingProperties.java`](../../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielLoggingProperties.java) & [`ArielOpenTelemetryLogbackAppender.java`](../../../libs/ariel-observability-starter/src/main/java/io/ariel/observability/ArielOpenTelemetryLogbackAppender.java)
 - **Containerization, Observability & K8s Manifests**:
   - [`deploy/docker/Dockerfile.java25-cds`](../../../deploy/docker/Dockerfile.java25-cds) (Layered Boot + AppCDS + ZGC)
-  - [`deploy/observability/`](../../../deploy/observability/) (OTel Collector, Prometheus, Grafana)
+  - [`deploy/observability/`](../../../deploy/observability/) (OTel Collector, Grafana Loki 3.2, Prometheus, Grafana)
   - [`deploy/k8s/ariel-deployments-and-hpa.yaml`](../../../deploy/k8s/ariel-deployments-and-hpa.yaml)
   - [`deploy/k8s/ariel-keda-kafka-scaler.yaml`](../../../deploy/k8s/ariel-keda-kafka-scaler.yaml)
   - [`deploy/k8s/ariel-batch-cronjob-and-keda.yaml`](../../../deploy/k8s/ariel-batch-cronjob-and-keda.yaml)

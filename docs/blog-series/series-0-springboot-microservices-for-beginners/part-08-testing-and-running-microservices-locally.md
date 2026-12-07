@@ -177,5 +177,5 @@ Ready to level up from **foundations** to **Staff-Engineer architecture and 23,5
 4. [Part 4 — How Microservices Talk: Why We Chose HTTP (`@HttpExchange`) Over gRPC, Plus API Gateways](./part-04-inter-service-http-vs-grpc-and-api-gateway.md)
 5. [Part 5 — Caching & Stream Processing for Beginners: Redis Speedups, Kafka Consumers & Dead-Letter Queues](./part-05-caching-and-kafka-stream-processing.md)
 6. [Part 6 — Batch Jobs & Timers in Microservices: Spring Batch 6, `@Scheduled` Traps & Kubernetes `CronJobs`](./part-06-batch-jobs-and-timer-handling.md)
-7. [Part 7 — Monitoring Microservices from Scratch: Actuator, OpenTelemetry, Prometheus & Grafana Setup](./part-07-monitoring-setup-prometheus-otel-grafana.md)
+7. [Part 7 — Monitoring & Centralized Logging from Scratch: Prometheus, OpenTelemetry, Loki & Grafana](./part-07-monitoring-setup-prometheus-otel-grafana.md)
 8. **Part 8 — Testing & Running Microservices on Your Laptop (Without Boiling the Ocean)** *(You are here!)*

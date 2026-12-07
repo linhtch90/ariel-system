@@ -21,6 +21,7 @@ import io.ariel.ingestion.usecase.IngestionOrchestrationUseCase;
 import io.ariel.ingestion.web.IngestionController;
 import io.ariel.ledger.service.LedgerCommandService;
 import io.ariel.ledger.web.LedgerController;
+import io.ariel.observability.ArielLoggingProperties;
 import io.ariel.observability.ArielResilienceProperties;
 import io.ariel.query.adapter.ClickHouseOlapQueryClient;
 import io.ariel.query.adapter.ScyllaTelemetryQueryClient;
@@ -85,7 +86,8 @@ class ArielArchitectureGovernanceTest {
             BulkTransactionItem.class,
             TenantSettlementSummaryDto.class,
             BatchJobExecutionDto.class,
-            ArielResilienceProperties.class
+            ArielResilienceProperties.class,
+            ArielLoggingProperties.class
     );
 
     private static final List<Class<?>> WEB_CONTROLLERS = List.of(

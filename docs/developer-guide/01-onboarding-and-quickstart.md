@@ -12,7 +12,7 @@ Before building the project, verify that your workstation has the following inst
 | :--- | :--- | :--- | :--- |
 | **Java Development Kit (JDK)** | **Java 25 LTS** (e.g., Temurin 25.0.3+) | Powers Virtual Threads, `ScopedValue`, `StructuredTaskScope`, Stream `Gatherers`, and Generational ZGC. | `java -version` |
 | **Gradle** | **Gradle 9.5+** (Included via `./gradlew`) | Builds the 12-module Groovy DSL monorepo using centralized version catalogs (`gradle/libs.versions.toml`). | `./gradlew -version` |
-| **Docker & Docker Compose** | **Docker 24+** | Runs local PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, ClickHouse, OpenTelemetry Collector, Prometheus (`:9090`), and Grafana (`:3000`). | `docker compose version` |
+| **Docker & Docker Compose** | **Docker 24+** | Runs local PostgreSQL 17, Valkey/Redis 8, Apache Kafka (KRaft), ScyllaDB, ClickHouse, Grafana Loki (`:3100`), OpenTelemetry Collector (`:4318`), Prometheus (`:9090`), and Grafana (`:3000`). | `docker compose version` |
 | **PlantUML + Graphviz** *(Optional)* | Any recent version | Renders `.puml` architecture diagrams in `docs/architecture/` into `.svg` and `.png`. | `plantuml -version` |
 
 ---
@@ -172,14 +172,16 @@ curl -s http://localhost:8080/api/v1/analytics/tenants/tenant-acme/summary \
 curl -s "http://localhost:8085/api/v1/analytics/tenants/tenant-acme/telemetry?bucketDay=2026-12-06&limit=20" | jq .
 ```
 
-### D. Check Health Probes, Prometheus (`:9090`) & Grafana (`:3000`)
-Every service exposes Kubernetes readiness/liveness probes and Micrometer/Resilience4j metrics on its actuator port, scraped automatically by Prometheus when `docker compose up -d` is running:
+### D. Check Health Probes, Prometheus (`:9090`), Centralized Logs in Loki (`:3100`) & Grafana (`:3000`)
+Every service exposes Kubernetes readiness/liveness probes, Micrometer/Resilience4j metrics, and centralized OpenTelemetry logs (`ArielOpenTelemetryLogbackAppender` $\rightarrow$ OTel Collector `:4318` $\rightarrow$ Grafana Loki `:3100`) enriched with `correlationId`, `tenantId`, and `idempotencyKey`:
 ```bash
 curl -s http://localhost:8081/actuator/health
 curl -s http://localhost:8081/actuator/prometheus | head -n 30
-# Local Prometheus UI: http://localhost:9090
-# Local Grafana UI:    http://localhost:3000 (auto-provisioned Prometheus datasource)
-# OTel Collector HTTP: http://localhost:4318
+curl -s http://localhost:3100/ready
+# Local Prometheus UI:       http://localhost:9090
+# Local Grafana Explore UI:  http://localhost:3000/explore (Prometheus & Loki auto-provisioned!)
+# Sample Grafana LogQL:      {service_name=~"ariel-.*"} | correlationId="8f19d02a-..."
+# OTel Collector HTTP:       http://localhost:4318
 ```
 
 ---

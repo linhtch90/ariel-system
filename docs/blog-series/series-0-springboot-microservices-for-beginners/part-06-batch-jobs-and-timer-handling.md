@@ -171,5 +171,5 @@ We now have 7 cooperating microservices handling live HTTP checkouts, Kafka stre
 **Wait—how do you actually SEE what is happening inside 7 running microservices?** How do you check CPU, request latency (`P99`), error rates, circuit breakers, and health checks on a real dashboard? In **Part 7**, we will set up our complete **Monitoring Stack (Actuator, Micrometer, OpenTelemetry, Prometheus & Grafana)** and wire it into every service!
 
 - **Previous in Series 0**: [<- Part 5 — Caching & Stream Processing for Beginners](./part-05-caching-and-kafka-stream-processing.md)
-- **Next in Series 0**: [Part 7 — Monitoring Microservices from Scratch: Setting Up Actuator, Micrometer, OpenTelemetry, Prometheus & Grafana ->](./part-07-monitoring-setup-prometheus-otel-grafana.md)
+- **Next in Series 0**: [Part 7 — Monitoring & Centralized Logging from Scratch: Prometheus, OpenTelemetry, Loki & Grafana ->](./part-07-monitoring-setup-prometheus-otel-grafana.md)
 - **Senior Companion Deep-Dive**: [Series 3, Part 4 — 22,300+ Records/Sec in Pure Java: Partitioned Spring Batch 6 on Virtual Threads + $O(1)$ Keyset Seek](../series-3-java25-and-springboot4/part-04-spring-batch-6-virtual-threads-keyset-seek.md)

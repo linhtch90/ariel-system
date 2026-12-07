@@ -27,6 +27,7 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     jvmArgs('--enable-preview', '-XX:+UseZGC')
+    systemProperty 'management.logging.export.otlp.enabled', 'false'
 }
 
 tasks.withType(JavaExec).configureEach {
