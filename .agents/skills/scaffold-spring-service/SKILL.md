@@ -59,7 +59,19 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
+logging:
+  structured:
+    format:
+      console: ${ARIEL_LOG_FORMAT:}
+  pattern:
+    correlation: "[${spring.application.name},%X{traceId:-},%X{spanId:-},corr=%X{correlationId:-},tenant=%X{tenantId:-}] "
+
 management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:http://localhost:4318/v1/logs}
   endpoints:
     web:
       exposure:

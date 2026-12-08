@@ -14,7 +14,7 @@ This document serves as the technical blueprint for **Project Ariel**, detailing
   - **Redis 8 / Valkey**: L2 distributed cache, velocity counters, idempotency locks, Lua token buckets, and Pub/Sub invalidation bus.
   - **ScyllaDB / Cassandra**: Partition-scoped `UNLOGGED BATCH` CQL telemetry store keyed by `((tenant_id, bucket_day), occurred_at DESC)`.
   - **ClickHouse**: HTTP `JSONEachRow` streaming into monthly-partitioned `MergeTree` tables with parameterized `{tenantId:String}` OLAP queries.
-- **Production Operations**: Micrometer-bound **Resilience4j** registries (`ArielResilienceProperties`), multi-stage Java 25 **AppCDS** Docker build (`Dockerfile.java25-cds`), **OpenTelemetry + Prometheus + Grafana** stack, **Kubernetes HPA + CronJob + KEDA** manifests, and **GitHub Actions CI**.
+- **Production Operations**: Micrometer-bound **Resilience4j** registries (`ArielResilienceProperties`), multi-stage Java 25 **AppCDS** Docker build (`Dockerfile.java25-cds`), **OpenTelemetry + Grafana Loki 3.2 + Prometheus + Grafana** metrics/traces/logs stack, **Kubernetes HPA + CronJob + KEDA** manifests, and **GitHub Actions CI**.
 
 ---
 
@@ -44,8 +44,8 @@ flowchart TD
         BAT["services:ariel-batch-processor (:8086)\n(Spring Batch 6 Virtual Thread Partitions & Keyset Seek)"]
     end
 
-    subgraph Verification["Governance, Load & Chaos Suite (tests/*)"]
-        TST["tests:ariel-load-and-chaos-tests\n(10k VT Benchmark, 50k Batch Benchmark, 4 Chaos Tests, Arch Governance)"]
+    subgraph Verification["Governance, Performance Lab, Load & Chaos Suite (tests/*)"]
+        TST["tests:ariel-load-and-chaos-tests\n(10k VT, 50k Batch, HdrHistogram CO, JFR Pinning/ZGC, SQL EXPLAIN, USL, 4 Chaos, Arch Governance)"]
     end
 
     CONV --> SharedLibs & Services & Verification
@@ -71,7 +71,7 @@ flowchart TD
   - `RequestContext` & `RequestContextHolder` (`ScopedValue<RequestContext>`).
   - Immutable Java 25 `record` contracts (`TransactionCommand`, `TransactionReceipt`, `RiskEvaluationRequest`, `LedgerEntryDto`, `ValidatedTransactionEvent`, `AnalyticsSummaryDto`, `BulkTransactionItem`, `BatchJobLaunchRequest`, `BatchJobExecutionDto`, `TenantSettlementSummaryDto`) and `sealed interface RiskDecision`.
 - **[`libs:ariel-observability-starter`](../libs/ariel-observability-starter)**:
-  - `ScopedValueCorrelationFilter`, outbound `ClientHttpRequestInitializer` header propagation, `GlobalProblemDetailExceptionHandler` (RFC 9457), and `ArielResilienceProperties` binding `CircuitBreakerRegistry` & `BulkheadRegistry` to Micrometer.
+  - `ScopedValueCorrelationFilter` (`ScopedValue` + SLF4J `MDC`), outbound `ClientHttpRequestInitializer` header propagation, `GlobalProblemDetailExceptionHandler` (RFC 9457), `ArielResilienceProperties` binding `CircuitBreakerRegistry` & `BulkheadRegistry` to Micrometer, and `ArielOpenTelemetryLogbackAppender` + `ArielStructuredLogCustomizer` centralized OTLP/ECS logging.
 - **[`libs:ariel-cache-starter`](../libs/ariel-cache-starter)**:
   - `TwoTierNearCache` (Caffeine L1 + Redis L2 + single-flight stampede protection), `NearCacheInvalidationSubscriber` (Virtual-Thread `RedisMessageListenerContainer`), and `RedisIdempotencyService` (atomic Lua `SET NX PX`).
 - **[`libs:ariel-outbox-starter`](../libs/ariel-outbox-starter)**:
@@ -87,7 +87,7 @@ flowchart TD
 - **[`services:ariel-batch-processor`](../services/ariel-batch-processor) (`:8086`)**: `ArielBatchJobsConfig` + `BucketRangePartitioner` + `KeysetStagingItemReader` + `BatchDeadLetterSkipListener` (`PROPAGATION_REQUIRES_NEW`) + Flyway `db/batch-migration/V1__init_batch_tables.sql`.
 
 ### 3.4 Deployment, Observability & CI/CD Artifacts
-- [`docker-compose.yml`](../docker-compose.yml) & [`deploy/observability/`](../deploy/observability/): PostgreSQL 17, Valkey 8, Kafka KRaft 3.9, ScyllaDB 6.2, ClickHouse 24.8, OpenTelemetry Collector (`:4318`), Prometheus (`:9090`), and Grafana (`:3000`).
+- [`docker-compose.yml`](../docker-compose.yml) & [`deploy/observability/`](../deploy/observability/): PostgreSQL 17, Valkey 8, Kafka KRaft 3.9, ScyllaDB 6.2, ClickHouse 24.8, Grafana Loki 3.2 (`:3100`), OpenTelemetry Collector (`:4318`), Prometheus (`:9090`), and Grafana (`:3000`).
 - [`deploy/docker/Dockerfile.java25-cds`](../deploy/docker/Dockerfile.java25-cds): Multi-stage layered Spring Boot extraction + Java 25 AppCDS archive training (`-XX:ArchiveClassesAtExit`) + unprivileged `ariel:10001` runtime.
 - [`deploy/k8s/`](../deploy/k8s/): Multi-AZ `Deployment` + `HorizontalPodAutoscaler` (`ariel-deployments-and-hpa.yaml`), Kafka lag `ScaledObject` (`ariel-keda-kafka-scaler.yaml`), and `00:15 UTC` settlement `CronJob` (`ariel-batch-cronjob-and-keda.yaml`).
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): Automated Temurin JDK 25 + Gradle 9.5 CI workflow running on Node 24 GitHub Actions.

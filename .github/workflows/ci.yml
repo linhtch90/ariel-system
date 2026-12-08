@@ -31,10 +31,12 @@ jobs:
       - name: Execute Full 12-Module Build, Tests & Virtual Thread Benchmarks
         run: ./gradlew check --no-daemon
 
-      - name: Upload JUnit & Benchmark HTML Reports
+      - name: Upload JUnit, Benchmark HTML & JFR Flight Recording Artifacts
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: ariel-test-and-benchmark-reports
-          path: "**/build/reports/tests/test/**"
+          name: ariel-test-benchmark-and-jfr-reports
+          path: |
+            **/build/reports/tests/test/**
+            **/build/jfr/*.jfr
           retention-days: 14

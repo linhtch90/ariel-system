@@ -19,6 +19,7 @@ dependencies {
     testImplementation libs.spring.boot.starter.batch.jdbc
     testImplementation libs.h2
     testImplementation libs.archunit.junit5
+    testImplementation libs.hdrhistogram
 }
 
 tasks.withType(Test).configureEach {

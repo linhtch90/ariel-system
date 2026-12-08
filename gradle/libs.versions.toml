@@ -4,6 +4,7 @@ springDependencyManagement = "1.1.7"
 resilience4j = "2.3.0"
 caffeine = "3.2.0"
 archunit = "1.4.0"
+hdrhistogram = "2.2.2"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
@@ -33,6 +34,7 @@ spring-boot-starter-batch-test = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-batch-jdbc-test = { module = "org.springframework.boot:spring-boot-starter-batch-jdbc-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+hdrhistogram = { module = "org.hdrhistogram:HdrHistogram", version.ref = "hdrhistogram" }
 
 # Caching, Resilience, Observability, Drivers
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }

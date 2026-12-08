@@ -57,7 +57,7 @@ Before executing architectural, implementation, or testing tasks, consult the sp
 - **Skills & Executable Helpers**:
   - [scaffold-spring-service](.agents/skills/scaffold-spring-service/SKILL.md) ([scaffold-service.sh](.agents/skills/scaffold-spring-service/scripts/scaffold-service.sh))
   - [implement-caching-messaging](.agents/skills/implement-caching-messaging/SKILL.md)
-  - [resilience-and-scaling-audit](.agents/skills/resilience-and-scaling-audit/SKILL.md) ([run-resilience-benchmarks.sh](.agents/skills/resilience-and-scaling-audit/scripts/run-resilience-benchmarks.sh))
+  - [resilience-and-scaling-audit](.agents/skills/resilience-and-scaling-audit/SKILL.md) ([run-resilience-benchmarks.sh](.agents/skills/resilience-and-scaling-audit/scripts/run-resilience-benchmarks.sh), [run-perf-engineering-lab.sh](.agents/skills/resilience-and-scaling-audit/scripts/run-perf-engineering-lab.sh))
   - [plantuml-architecture-sync](.agents/skills/plantuml-architecture-sync/SKILL.md) ([render-diagrams.sh](.agents/skills/plantuml-architecture-sync/scripts/render-diagrams.sh))
   - [run-and-maintain-tests](.agents/skills/run-and-maintain-tests/SKILL.md) ([verify-ai-and-arch.sh](.agents/skills/run-and-maintain-tests/scripts/verify-ai-and-arch.sh))
 - **Agent Personas**:
@@ -81,7 +81,7 @@ Before executing architectural, implementation, or testing tasks, consult the sp
   - [07-high-performance-batch-processing.md](docs/developer-guide/07-high-performance-batch-processing.md)
   - [architecture-deep-dive.md](docs/architecture/architecture-deep-dive.md)
   - [implementation_plan.md](docs/implementation_plan.md)
-  - [00-editorial-roadmap.md](docs/blog-series/00-editorial-roadmap.md) (25-article DEV.to technical blog series across 4 tracks: Beginner $\rightarrow$ Staff Engineer)
-  - [01-mastery-curriculum-and-staff-study-guide.md](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md) (structured Junior $\rightarrow$ Staff study syllabus, capacity math, chaos labs & design defense Q&A)
+  - [00-editorial-roadmap.md](docs/blog-series/00-editorial-roadmap.md) (30-article DEV.to technical blog series across 5 tracks: Beginner $\rightarrow$ Staff & Performance Engineer)
+  - [01-mastery-curriculum-and-staff-study-guide.md](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md) (5-milestone Junior $\rightarrow$ Staff & Performance study syllabus, USL/Little's Law math, JFR/chaos labs & design defense Q&A)
 - **Open-Source Governance & CI/CD**:
   - [CONTRIBUTING.md](CONTRIBUTING.md) • [SECURITY.md](SECURITY.md) • [CHANGELOG.md](CHANGELOG.md) • [ci.yml](.github/workflows/ci.yml)

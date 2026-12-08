@@ -252,8 +252,8 @@ Our documentation in [`docs/`](docs/) is structured as a progressive **Junior-to
 | **[07 — High-Performance Batch Processing Guide](docs/developer-guide/07-high-performance-batch-processing.md)** | **All Levels (Junior $\rightarrow$ Staff)** | Spring Batch 6 + Virtual Thread partitions, $O(1)$ Keyset Seek pagination, checkpointed restarts, `REQUIRES_NEW` DLQ quarantine, and EOD reconciliation. |
 | **[Architecture Deep-Dive](docs/architecture/architecture-deep-dive.md)** | **Architects & Staff Engineers** | Service boundary rationale across all 7 microservices, 4-tier hybrid streaming/batch/lakehouse architecture, and polyglot persistence matrix. |
 | **[Technical Specification & Module Graph](docs/implementation_plan.md)** | **All Engineers** | End-to-end module dependency graph, component specifications, and verification blueprint. |
-| **[DEV.to Technical Blog Series (25 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Beginners $\rightarrow$ Staff Engineers** | 4 complete series covering **Spring Boot Microservices from Scratch (8 parts)**, **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, and **Java 25 & Spring Boot 4 (6 parts)**. |
-| **[Master Study Guide & Staff Engineering Syllabus](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md)** | **Junior $\rightarrow$ Staff Fintech / Venture Prep** | 4-milestone curriculum pairing all 25 blogs + 7 guides with **Little's Law capacity math**, **6 break-and-prove chaos labs**, **12 Staff interview defense Q&As**, and **3 fintech capstones**. |
+| **[DEV.to Technical Blog Series (30 Posts)](docs/blog-series/00-editorial-roadmap.md)** | **Beginners $\rightarrow$ Principal Perf Engineers** | 5 complete series covering **Spring Boot Microservices from Scratch (8 parts)**, **Stack Anatomy (5 parts)**, **Cloud-Native Blueprint (6 parts)**, **Java 25 & Spring Boot 4 (6 parts)**, and **Performance Engineering & JVM Profiling Lab (5 parts)**. |
+| **[Master Study Guide & Staff Engineering Syllabus](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md)** | **Junior $\rightarrow$ Staff / Perf Prep** | 5-milestone curriculum pairing all 30 blogs + 7 guides with **Little's Law & USL capacity math**, **7 break-and-prove chaos & JFR labs**, **12 Staff interview defense Q&As**, and **3 fintech capstones**. |
 
 ---
 
@@ -282,15 +282,15 @@ ariel-system/
 │   └── ariel-batch-processor/                             # Port 8086: Spring Batch 6 + Virtual Thread Partition Engine
 ├── deploy/
 │   ├── docker/Dockerfile.java25-cds                       # Multi-stage Java 25 + Layered Boot + AppCDS + ZGC Dockerfile
-│   ├── observability/                                     # OpenTelemetry Collector, Prometheus & Grafana provisioning
+│   ├── observability/                                     # OTel Collector, Grafana Loki 3.2, Prometheus & Grafana provisioning
 │   └── k8s/                                               # Multi-AZ K8s Deployments, HPA, CronJob & KEDA Scalers
-├── docker-compose.yml                                     # Local Polyglot + LGTM Observability Infrastructure
-├── tests/                                                 # Load, System Limits, Chaos & Governance Suites
-│   ├── ariel-load-and-chaos-tests/                        # 10k VT Benchmark, 50k Batch Benchmark, Chaos & Governance Tests
-│   ├── k6/ariel-scale-and-chaos.js                        # Grafana k6 4-Stage HPA & KEDA Autoscaling Spike Script
+├── docker-compose.yml                                     # Local Polyglot + Loki/Prometheus/OTel/Grafana Infrastructure
+├── tests/                                                 # Performance Lab, Load, System Limits, Chaos & Governance Suites
+│   ├── ariel-load-and-chaos-tests/                        # 10k VT, 50k Batch, HdrHistogram CO, JFR, SQL Plan, USL & Chaos Tests
+│   ├── k6/ariel-scale-and-chaos.js                        # Open-Loop (ramping-arrival-rate) Grafana k6 P99.9 Autoscaling Script
 │   └── load-test.sh                                       # End-to-End Fast-Path & Idempotency Smoke Script
 ├── .agents/                                               # AI Subagent Personas, Procedural Skills, Hooks, Rules & Prompts
-└── docs/                                                  # PlantUML Diagrams, Developer Guides (01–07) & 17-Post Blog Series
+└── docs/                                                  # PlantUML Diagrams, Developer Guides (01–07) & 30-Post Blog Curriculum
 ```
 
 ---

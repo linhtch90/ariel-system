@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.3.0] - 2026-12-08
+
+### Added
+- **Centralized OpenTelemetry + Grafana Loki 3.2 Logging Pipeline** (`libs:ariel-observability-starter`, `deploy/observability/`, `docker-compose.yml`, `deploy/k8s/`):
+  - Added `ArielLoggingProperties`, `ArielOpenTelemetryLogbackAppender`, `ArielOpenTelemetryLogbackRegistrar`, `ArielLoggingAutoConfiguration`, and `ArielStructuredLogCustomizer` (`StructuredLoggingJsonMembersCustomizer`).
+  - Enhanced `ScopedValueCorrelationFilter` to bind/clean SLF4J `MDC` (`correlationId`, `tenantId`, `idempotencyKey`) alongside Java 25 `ScopedValue`, while `ArielOpenTelemetryLogbackAppender` reads `ScopedValue` directly so child `StructuredTaskScope` Virtual Threads inherit correlation metadata without `ThreadLocal` copying.
+  - Added `loki-config.yaml` (Grafana Loki `3.2.1` native `/otlp` structured metadata), OTel Collector `logs:` pipeline (`otlphttp/loki`), auto-provisioned Grafana **Loki** datasource (`grafana-datasources.yaml`), Kubernetes ECS JSON logging (`ARIEL_LOG_FORMAT=ecs`), and `CentralizedLoggingPipelineTest`.
+- **Java 25 Performance Engineering & JFR Profiling Lab** (`tests:ariel-load-and-chaos-tests`, `tests/k6/`, `.agents/skills/resilience-and-scaling-audit/`):
+  - `OpenLoopCoordinatedOmissionBenchmarkTest`: Proves closed-loop **Coordinated Omission** vs. open-loop arrival schedules using `HdrHistogram` (`2.2.2`, `P50` $\rightarrow$ `P99.99` $\rightarrow$ `Max` + `copyCorrectedForCoordinatedOmission`) and C2 JIT-warmed `ScopedValue` & Jackson 3 `record` microbenchmarks.
+  - `Java25JfrAndZgcProfilingLabTest`: Automated programmatic **JDK Flight Recorder (`.jfr`)** CI gate enforcing zero steady-state carrier-thread pinning (`jdk.VirtualThreadPinned == 0`), zero ZGC allocation stalls (`jdk.ZAllocationStall == 0`), and heap allocation attribution.
+  - `DatabaseWireAndSqlPlanBenchmarkTest`: Automated `EXPLAIN` index verification (`IDX_STAGING_KEYSET_SEEK`), empirical $O(1)$ Keyset Seek vs. $O(N^2)$ `OFFSET` benchmarks, and `Gatherers.windowFixed` batched JDBC wire-amplification proofs.
+  - `QueueingTheoryAndUslSaturationTest`: Sweeps concurrency $N = 1 \rightarrow 64$ to map **Little's Law** & **Universal Scalability Law (USL)** saturation knees; paired with upgraded Open-Loop `ramping-arrival-rate` Grafana k6 (`tests/k6/ariel-scale-and-chaos.js`) and `run-perf-engineering-lab.sh`.
+- **30-Article, 5-Series DEV.to Curriculum & Staff Study Guide** (`docs/blog-series/`):
+  - Added **Series 0 (`Spring Boot Microservices from Scratch`, 8 parts)** for beginners, **Series 4 (`Performance Engineering & JVM Profiling Lab`, 5 parts)** for performance engineers, and [`01-mastery-curriculum-and-staff-study-guide.md`](docs/blog-series/01-mastery-curriculum-and-staff-study-guide.md) (5-milestone Junior $\rightarrow$ Staff syllabus, capacity math, 7 hands-on chaos/JFR labs, 12 Staff interview defense Q&As, and 3 fintech capstones).
+
+---
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

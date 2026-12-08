@@ -1,6 +1,6 @@
 # Project Ariel — Master Study Guide & Senior/Staff Engineering Syllabus
 
-While [`00-editorial-roadmap.md`](00-editorial-roadmap.md) organizes Project Ariel's **25 technical articles** for DEV.to publication, **this guide is designed for the learner**.
+While [`00-editorial-roadmap.md`](00-editorial-roadmap.md) organizes Project Ariel's **30 technical articles** for DEV.to publication, **this guide is designed for the learner**.
 
 Use this syllabus as a structured, end-to-end engineering curriculum—from **building your first Spring Boot microservice** all the way to **clearing Senior and Staff Backend / Distributed Systems bars at top fintechs, payment processors, and high-growth venture firms**.
 
@@ -22,11 +22,11 @@ Passive reading builds familiarity; **active falsification** builds Staff-level 
 | **New to Spring Boot or Microservices** *(Students, Bootcamp grads, Monolith devs)* | **Milestone 1 (`Series 0`)** | Build clean REST services, understand DB-per-service + Outbox, Kafka consumers, batch timers, and Prometheus/Loki observability. |
 | **Mid-Level Backend Engineer** *(2–4 yrs building CRUD services)* | **Milestone 2 (`Series 1`)** | Master how 10+ production tools (Gradle `buildSrc`, Caffeine+Redis, Postgres+Flyway+Batch, ClickHouse+ScyllaDB, OTel+Loki+KEDA) wire together. |
 | **Senior Backend / Systems Candidate** *(Targeting Stripe, Adyen, Revolut, Series B–D Startups)* | **Milestone 3 (`Series 2`)** *(skim Milestone 2 first)* | Defend bounded contexts, `<15ms P99` latency budgets, CQRS trade-offs, zero-2PC invariants, 5-layer zero-Docker testing, and Multi-AZ K8s. |
-| **Staff / Principal JVM & Performance Track** | **Milestone 4 (`Series 3`) + Sections 3–6** | Master Java 25 Virtual Threads, `StructuredTaskScope`, `ScopedValue`, Lua atomics, `SKIP LOCKED`, $O(1)$ Keyset Batch, Little's Law sizing, and Chaos Engineering. |
+| **Staff / Principal JVM & Performance Engineer Track** | **Milestones 4 & 5 (`Series 3` & `Series 4`) + Sections 3–6** | Master Java 25 Virtual Threads, Coordinated Omission (`HdrHistogram` `P99.99`), programmatic JFR Flame Graphs, Generational ZGC/AppCDS physics, SQL `EXPLAIN` plans, and USL saturation knees. |
 
 ---
 
-## 2. The 4-Milestone Curriculum (All 25 Articles + 7 Developer Guides)
+## 2. The 5-Milestone Curriculum (All 30 Articles + 7 Developer Guides)
 
 ### Milestone 1 — Foundations: Spring Boot Microservices from Scratch (`Junior -> Mid-Level`)
 *Companion Repo Guides*: [`01-onboarding-and-quickstart.md`](../developer-guide/01-onboarding-and-quickstart.md) • [`02-business-domain-and-scenarios.md`](../developer-guide/02-business-domain-and-scenarios.md)
@@ -82,6 +82,19 @@ Passive reading builds familiarity; **active falsification** builds Staff-level 
 | **4.4** | [Series 3, Part 4 — `22,300+ Rec/Sec` Partitioned Spring Batch 6](series-3-java25-and-springboot4/part-04-spring-batch-6-virtual-threads-keyset-seek.md) | Why `OFFSET` degrades at $O(N^2)$, composite-indexed $O(1)$ Keyset Seek, Virtual Thread partitions, `ExecutionContext` checkpoints. | [`KeysetStagingItemReader.java`](../../services/ariel-batch-processor/src/main/java/io/ariel/batch/job/KeysetStagingItemReader.java) • [`HighVolumeBatchProcessingBenchmarkTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/HighVolumeBatchProcessingBenchmarkTest.java) |
 | **4.5** | [Series 3, Part 5 — Surviving a 100x Flash Sale & Redis Blackout](series-3-java25-and-springboot4/part-05-chaos-engineering-flash-sales-and-resilience4j.md) | Why `SemaphoreBulkhead` beats `ThreadPoolBulkhead` on Virtual Threads; proving survival across 4 automated Chaos experiments. | [`SystemLimitsAndBackpressureTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/SystemLimitsAndBackpressureTest.java) • [`ChaosFaultInjectionResilienceTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/ChaosFaultInjectionResilienceTest.java) |
 | **4.6** | [Series 3, Part 6 — Agentic Engineering in Production](series-3-java25-and-springboot4/part-06-agentic-engineering-in-production.md) | Designing AI-native repositories with hierarchical `AGENTS.md`, progressive skills, `PreToolUse`/`Stop` hooks, and classfile `69.0` governance. | [`AGENTS.md`](../../AGENTS.md) • [`.agents/hooks.json`](../../.agents/hooks.json) |
+
+---
+
+### Milestone 5 — Principal Performance Engineering & JVM Profiling Lab (`Performance Engineer`)
+*Executable Runner*: [`run-perf-engineering-lab.sh`](../../.agents/skills/resilience-and-scaling-audit/scripts/run-perf-engineering-lab.sh)
+
+| Order | Study Reading | Core Competency Unlocked | Benchmark & Profiler Gate To Run |
+| :---: | :--- | :--- | :--- |
+| **5.1** | [Series 4, Part 1 — Coordinated Omission, Open-Loop k6 & HdrHistogram `P99.99`](series-4-performance-engineering-lab/part-01-coordinated-omission-open-loop-and-microbenchmarks.md) | Proving why closed-loop tests hide `45ms` tail stalls; `copyCorrectedForCoordinatedOmission`; C2 JIT-safe microbenchmarks; open-loop `k6` `ramping-arrival-rate`. | [`OpenLoopCoordinatedOmissionBenchmarkTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/OpenLoopCoordinatedOmissionBenchmarkTest.java) • [`ariel-scale-and-chaos.js`](../../tests/k6/ariel-scale-and-chaos.js) |
+| **5.2** | [Series 4, Part 2 — Java 25 JFR Profiling & Flame Graphs in CI](series-4-performance-engineering-lab/part-02-java25-jfr-profiling-pinning-and-flamegraphs.md) | Programmatic `jdk.jfr.Recording` CI gates; diagnosing cold `BuiltinClassLoader` `jdk.VirtualThreadPinned` storms (`884 -> 0`); reading `StackChunk` & CPU/Allocation Flame Graphs. | [`Java25JfrAndZgcProfilingLabTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/Java25JfrAndZgcProfilingLabTest.java) |
+| **5.3** | [Series 4, Part 3 — Sub-Millisecond Memory Physics: Generational ZGC & AppCDS](series-4-performance-engineering-lab/part-03-generational-zgc-heap-headroom-and-appcds.md) | Colored pointers & load barriers, preventing `jdk.ZAllocationStall` via container `MaxRAMPercentage` headroom math, `-Xlog:gc*` forensics, `<2s` AppCDS `mmap()` cold starts. | [`Dockerfile.java25-cds`](../../deploy/docker/Dockerfile.java25-cds) |
+| **5.4** | [Series 4, Part 4 — Database & Wire I/O Performance Physics](series-4-performance-engineering-lab/part-04-database-wire-physics-explain-and-batching.md) | Asserting SQL `EXPLAIN` index plans (`IDX_STAGING_KEYSET_SEEK`) in CI, `10.5x` `Gatherers.windowFixed` + `reWriteBatchedInserts` wire collapse, $O(1)$ Keyset vs. $O(N^2)$ `OFFSET`. | [`DatabaseWireAndSqlPlanBenchmarkTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/DatabaseWireAndSqlPlanBenchmarkTest.java) |
+| **5.5** | [Series 4, Part 5 — Queueing Theory & The Universal Scalability Law (USL)](series-4-performance-engineering-lab/part-05-queueing-theory-usl-and-saturation-knees.md) | Little's Law, Kingman's $\frac{\rho}{1-\rho}$ tail explosion, empirical USL retrograde saturation sweep ($N = 1 \rightarrow 64$), co-tuning `SemaphoreBulkhead` + HikariCP + HPA/KEDA. | [`QueueingTheoryAndUslSaturationTest.java`](../../tests/ariel-load-and-chaos-tests/src/test/java/io/ariel/chaos/QueueingTheoryAndUslSaturationTest.java) |
 
 ---
 
@@ -158,6 +171,14 @@ Run these 6 experiments locally (and `git checkout` your temporary sabotage afte
 6. **Lab 6 — End-to-End Incident Forensics With Grafana Loki & LogQL**:
    - Boot the observability stack (`docker compose up -d loki otel-collector prometheus grafana`) and one service (`./gradlew :services:ariel-risk-engine:bootRun`).
    - Send an invalid request carrying `-H "X-Correlation-Id: staff-drill-001"`, then open `http://localhost:3000/explore` (**Loki** datasource) and run `{service_name=~"ariel-.*"} | correlationId = "staff-drill-001"` to trace the structured `VALIDATION_FAILED` record end-to-end.
+
+7. **Lab 7 — Capture a Live `.jfr` Flight Recording, Coordinated-Omission Curve & USL Knee**:
+   - Execute the 4-suite Performance Engineering Lab:
+     ```bash
+     bash .agents/skills/resilience-and-scaling-audit/scripts/run-perf-engineering-lab.sh
+     jfr summary tests/ariel-load-and-chaos-tests/build/jfr/ariel-fastpath-java25-profile.jfr
+     ```
+   - Experiment: In `Java25JfrAndZgcProfilingLabTest`, comment out the 250-request warmup loop, change `withThreshold` to `Duration.ZERO`, and re-run `jfr print --events jdk.VirtualThreadPinned` to witness cold `BuiltinClassLoader` pinning firsthand!
 
 ---
 

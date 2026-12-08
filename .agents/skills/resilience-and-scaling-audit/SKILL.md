@@ -42,7 +42,11 @@ Use this checklist and reference guide to verify fault tolerance, observability 
    ```bash
    .agents/skills/resilience-and-scaling-audit/scripts/run-resilience-benchmarks.sh
    ```
-2. Execute the external 4-stage Grafana k6 HPA/KEDA autoscaling spike test:
+2. Execute the 4-suite **Performance Engineering & Java 25 JFR Profiling Lab** [run-perf-engineering-lab.sh](./scripts/run-perf-engineering-lab.sh) (`HdrHistogram` Coordinated Omission `P99.99`, `jdk.VirtualThreadPinned == 0` / ZGC `.jfr` capture, SQL `EXPLAIN` index gates, and USL saturation sweep):
+   ```bash
+   .agents/skills/resilience-and-scaling-audit/scripts/run-perf-engineering-lab.sh
+   ```
+3. Execute the external Open-Loop (`ramping-arrival-rate`) Grafana k6 HPA/KEDA autoscaling spike test:
    ```bash
    k6 run tests/k6/ariel-scale-and-chaos.js
    ```

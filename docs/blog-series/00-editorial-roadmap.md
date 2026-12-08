@@ -1,6 +1,6 @@
-# Project Ariel — Master DEV.to Technical Blog Series Roadmap (25 Articles)
+# Project Ariel — Master DEV.to Technical Blog Series Roadmap (30 Articles)
 
-This directory contains **25 publication-ready technical articles** organized into **4 complementary DEV.to (`dev.to`) series**—spanning from a **zero-to-one Beginner Track** all the way to **Staff-Engineer architecture and JVM performance**—showcasing [**Project Ariel**](https://github.com/linhtch90/ariel-system), an open-source, ultra-low-latency (`<15ms P99`, `23,500+ RPS`), cloud-native financial transaction, risk, batch settlement, and telemetry platform built on **Java 25 LTS**, **Spring Boot 4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5**.
+This directory contains **30 publication-ready technical articles** organized into **5 complementary DEV.to (`dev.to`) series**—spanning from a **zero-to-one Beginner Track** all the way to **Staff Architecture and Principal JVM Performance Engineering**—showcasing [**Project Ariel**](https://github.com/linhtch90/ariel-system), an open-source, ultra-low-latency (`<15ms P99`, `23,500+ RPS`), cloud-native financial transaction, risk, batch settlement, and telemetry platform built on **Java 25 LTS**, **Spring Boot 4.1.2**, **Spring Batch 6.0.6**, and **Gradle 9.5**.
 
 > **Studying to Reach Senior / Staff Engineer Level?**
 > Open [**`01-mastery-curriculum-and-staff-study-guide.md`**](01-mastery-curriculum-and-staff-study-guide.md) for the **Learner's Syllabus**: diagnostic placement, Little's Law capacity-sizing math, 6 hands-on "Break-It & Prove-It" chaos labs, 12 Senior/Staff system-design defense questions, and 3 fintech capstone specs.
@@ -9,18 +9,19 @@ This directory contains **25 publication-ready technical articles** organized in
 
 ## 1. Strategic Multi-Series Architecture (Beginner $\rightarrow$ Staff Engineer)
 
-Each series targets a distinct developer persona and DEV.to tag cluster while cross-pollinating readers across all 25 articles:
+Each series targets a distinct developer persona and DEV.to tag cluster while cross-pollinating readers across all 30 articles:
 
 | Publication Order | Directory | DEV.to `series:` Name | Posts | Target Audience & Primary DEV.to Tags |
 | :---: | :--- | :--- | :---: | :--- |
 | **Series 0** *(Beginner On-Ramp)* | [`series-0-springboot-microservices-for-beginners/`](series-0-springboot-microservices-for-beginners/) | `Spring Boot Microservices from Scratch` | **8** | Beginners, students & monolith developers building their first Spring Boot microservices system (`beginners`, `springboot`, `java`, `microservices`). |
 | **Series 1** *(Anchor)* | [`series-1-anatomy-of-the-stack/`](series-1-anatomy-of-the-stack/) | `Anatomy of a Modern Fintech Stack` | **5** | Full-stack backend, data & platform engineers curious *why* each tool was chosen and *how* 10+ technologies connect (`architecture`, `database`, `kafka`, `devops`). |
 | **Series 2** *(System Design)* | [`series-2-cloud-native-blueprint/`](series-2-cloud-native-blueprint/) | `Beyond CRUD Microservices: Cloud-Native Blueprint` | **6** | Polyglot backend engineers, tech leads, SREs & architects building production microservices (`microservices`, `systemdesign`, `cloudnative`, `kubernetes`). |
-| **Series 3** *(JVM Performance)* | [`series-3-java25-and-springboot4/`](series-3-java25-and-springboot4/) | `23k RPS Fintech Engine on Java 25 & Spring Boot 4` | **6** | Java/Spring/JVM & AI-assisted engineers mastering Virtual Threads, `StructuredTaskScope`, `ScopedValue`, Batch 6 & Agentic Governance (`java`, `springboot`, `performance`, `ai`). |
+| **Series 3** *(JVM Implementation)* | [`series-3-java25-and-springboot4/`](series-3-java25-and-springboot4/) | `23k RPS Fintech Engine on Java 25 & Spring Boot 4` | **6** | Java/Spring/JVM & AI-assisted engineers mastering Virtual Threads, `StructuredTaskScope`, `ScopedValue`, Batch 6 & Agentic Governance (`java`, `springboot`, `performance`, `ai`). |
+| **Series 4** *(Performance Engineering)* | [`series-4-performance-engineering-lab/`](series-4-performance-engineering-lab/) | `Performance Engineering & JVM Profiling Lab` | **5** | Performance engineers, JVM specialists & Principal SREs mastering Coordinated Omission, `HdrHistogram` `P99.99`, JFR Flame Graphs, ZGC/AppCDS physics, SQL `EXPLAIN` & USL saturation knees (`performance`, `java`, `benchmarks`, `architecture`). |
 
 ---
 
-## 2. Complete 25-Article Inventory & Cross-Link Matrix
+## 2. Complete 30-Article Inventory & Cross-Link Matrix
 
 ### Series 0 — `Spring Boot Microservices from Scratch` (8 Parts — Beginner On-Ramp)
 
@@ -75,13 +76,26 @@ Each series targets a distinct developer persona and DEV.to tag cluster while cr
 
 ---
 
+### Series 4 — `Performance Engineering & JVM Profiling Lab` (5 Parts — Specialist Performance Track)
+
+| Part | File | Article Title | Empirical Benchmark & Profiling Discipline | Executable Lab Suite |
+| :---: | :--- | :--- | :--- | :--- |
+| **1** | [`part-01-coordinated-omission-open-loop-and-microbenchmarks.md`](series-4-performance-engineering-lab/part-01-coordinated-omission-open-loop-and-microbenchmarks.md) | **Benchmarking Without Lying to Yourself: Coordinated Omission, Open-Loop k6 & HdrHistogram `P99.99`** | Closed-loop vs. Open-loop arrivals, `copyCorrectedForCoordinatedOmission`, `P99.99` tail analysis, C2 JIT-safe `ScopedValue` & Jackson 3 microbenchmarks, Open-Loop `k6` `ramping-arrival-rate` | `OpenLoopCoordinatedOmissionBenchmarkTest` • `ariel-scale-and-chaos.js` |
+| **2** | [`part-02-java25-jfr-profiling-pinning-and-flamegraphs.md`](series-4-performance-engineering-lab/part-02-java25-jfr-profiling-pinning-and-flamegraphs.md) | **Java 25 JFR Profiling & Flame Graphs: Catching Virtual Thread Pinning & Heap Hotspots in CI** | Programmatic `jdk.jfr.Recording` CI gates, real cold-start `884`-pin `BuiltinClassLoader` discovery vs. `0`-pin steady state, `StackChunk` allocation profiling, `jfr`/`async-profiler` Flame Graphs | `Java25JfrAndZgcProfilingLabTest` |
+| **3** | [`part-03-generational-zgc-heap-headroom-and-appcds.md`](series-4-performance-engineering-lab/part-03-generational-zgc-heap-headroom-and-appcds.md) | **Sub-Millisecond Memory Physics: Generational ZGC Allocation Rates, Stall Headroom & Java 25 AppCDS** | Colored pointers & load barriers, `jdk.ZAllocationStall == 0` conservation math, cgroup `-XX:MaxRAMPercentage=75.0` sizing, `-Xlog:gc*` analysis, `<2s` AppCDS `mmap()` cold starts | `Java25JfrAndZgcProfilingLabTest` • `Dockerfile.java25-cds` |
+| **4** | [`part-04-database-wire-physics-explain-and-batching.md`](series-4-performance-engineering-lab/part-04-database-wire-physics-explain-and-batching.md) | **Database & Wire I/O Performance Physics: SQL `EXPLAIN` Plans, `10.5x` Batching & Keyset vs. `OFFSET`** | Automated CI `EXPLAIN` index assertions (`IDX_STAGING_KEYSET_SEEK`), $O(1)$ Keyset vs. $O(N^2)$ `OFFSET`, `10.5x` `Gatherers.windowFixed` + `reWriteBatchedInserts`, ClickHouse/ScyllaDB wire physics | `DatabaseWireAndSqlPlanBenchmarkTest` |
+| **5** | [`part-05-queueing-theory-usl-and-saturation-knees.md`](series-4-performance-engineering-lab/part-05-queueing-theory-usl-and-saturation-knees.md) | **Queueing Theory & The Universal Scalability Law: Finding Your System's Exact Saturation Knee** | Little's Law ($L = \lambda W$), Kingman's $\frac{\rho}{1-\rho}$ tail explosion, Neil Gunther's USL retrograde knee ($N = 1 \rightarrow 64$ empirical sweep), co-tuning `SemaphoreBulkhead` + HikariCP + HPA/KEDA | `QueueingTheoryAndUslSaturationTest` |
+
+---
+
 ## 3. Recommended Publishing Cadence & DEV.to Checklist
 
-### Suggested 13-Week Cadence (2 Posts / Week — Tuesday & Thursday Mornings UTC)
+### Suggested 15-Week Cadence (2 Posts / Week — Tuesday & Thursday Mornings UTC)
 1. **Weeks 1–4 (Top-of-Funnel Beginner Audience)**: Publish **Series 0 (`Parts 1–8`)** using DEV.to's high-traffic `#beginners`, `#springboot`, and `#java` tags—or interleave 1 beginner post on Tuesdays and 1 advanced Series 1–3 post on Thursdays so both junior and senior readers follow along weekly!
 2. **Weeks 5–7 (Anchor the Full Production Stack)**: Publish **Series 1 (`Parts 1–5`)** + **Series 2 (`Part 1`)** so readers see how all 7 services and polyglot stores connect in depth.
 3. **Weeks 8–10 (Architectural Authority)**: Publish **Series 2 (`Parts 2–6`)** interleaved with **Series 3 (`Part 1`)**.
-4. **Weeks 11–13 (Deep Performance & AI Payoff)**: Publish **Series 3 (`Parts 2–6`)**, culminating in the Chaos Engineering & Agentic Engineering posts.
+4. **Weeks 11–13 (Deep JVM & AI Implementation)**: Publish **Series 3 (`Parts 2–6`)**, culminating in Chaos & Agentic Engineering.
+5. **Weeks 14–15 (Principal Performance Engineering Finale)**: Publish **Series 4 (`Parts 1–5`)** targeting `#performance`, `#java`, and `#benchmarks` readers with reproducible JFR, HdrHistogram, SQL `EXPLAIN`, and USL experiments.
 
 ### Pre-Publish Checklist on DEV.to
 - [ ] Every article starts with `published: false` so you can paste or push via the [DEV Forem API](https://developers.forem.com/api/v1#tag/articles/operation/createArticle) as a private draft, preview formatting, and flip `published: true` when ready.
